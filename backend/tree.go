@@ -224,7 +224,12 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 		reflect.Int64,
 		reflect.Int32,
 		reflect.Int16,
-		reflect.Int8:
+		reflect.Int8,
+		reflect.Uint,
+		reflect.Uint64,
+		reflect.Uint32,
+		reflect.Uint16,
+		reflect.Uint8:
 		return &ExposeValueNode{}, nil
 	case reflect.Struct:
 		return NewTableNode(), nil
@@ -233,7 +238,7 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 	case reflect.Pointer:
 		return nodeFromVal(val.Elem())
 	default:
-		return nil, ErrUnsupportedType
+		return nil, fmt.Errorf("could not expose value of type '%v': %w", val.Kind(), ErrUnsupportedType)
 	}
 }
 
