@@ -63,7 +63,7 @@ func Gopher(opts ...GopherOption) *GopherBackend {
 
 // Expose exposes a value at the given path. Implements [Backend].
 func (b *GopherBackend) Expose(path string, val any, opts *ExposeOptions) error {
-	if opts.Handle {
+	if opts != nil && opts.Handle {
 		b.handles[path] = val
 	}
 
@@ -171,18 +171,29 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 
 		table := b.state.NewTable()
 
-		for _, child := range n.Children {
+		for segment, child := range n.Children {
 			c, err := b.exposeNode(child)
 			if err != nil {
 				return nil, err
 			}
 
-			table.Append(c)
+			table.RawSet(lua.LString(segment), c)
 		}
 
 		return table, nil
 	case *ExposeFunctionNode:
-		panic("functions not implemented") // TODO: allow exposing functions.
+		if len(n.Children) == 0 {
+			luaFn, err := b.luaFuncFromGo(n.Value)
+			if err != nil {
+				return nil, err
+			}
+
+			fn := b.state.NewFunction(luaFn)
+
+			return fn, nil
+		}
+
+		panic("functions with children not implemented yet") // TODO: implement functions with children.
 	case *ExposeValueNode:
 		switch n.Value.Kind() {
 		case reflect.Bool:
@@ -224,4 +235,74 @@ func (b *GopherBackend) setHandle(handle reflect.Value, luaVal lua.LValue) error
 	}
 
 	return nil
+}
+
+func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) {
+	if fn.Kind() != reflect.Func {
+		return nil, fmt.Errorf("expected a Go function got '%v': %w", fn.Kind(), ErrInvalidState)
+	}
+
+	fnTyp := fn.Type()
+
+	if fnTyp.IsVariadic() {
+		panic("variadic functions are not implemented") // TODO: implement variadics.
+	}
+
+	for in := range fnTyp.Ins() {
+		if !IsPrimitive(in.Kind()) {
+			return nil, fmt.Errorf("not primitive types are not supported for parameter types yet: %w", ErrUnsupportedType)
+		}
+	}
+
+	for out := range fnTyp.Outs() {
+		if !IsPrimitive(out.Kind()) {
+			return nil, fmt.Errorf("not primitive types are not supported for return types yet: %w", ErrUnsupportedType)
+		}
+	}
+
+	return func(l *lua.LState) int {
+		args := make([]reflect.Value, 0, fn.Type().NumIn())
+
+		for i := range fnTyp.NumIn() {
+			arg := fnTyp.In(i)
+
+			switch arg.Kind() {
+			case reflect.String:
+				args = append(args, reflect.ValueOf(l.ToString(i+1)))
+			case reflect.Bool:
+				args = append(args, reflect.ValueOf(l.ToBool(i+1)))
+			default:
+				if IsNumeric(arg.Kind()) {
+					args = append(args, reflect.ValueOf(float64(l.ToNumber(i+1))).Convert(arg))
+				}
+
+				l.Error(lua.LString(fmt.Sprintf("unsupported type '%v'", arg.Kind())), 2)
+			}
+		}
+
+		out := fn.Call(args)
+
+		for _, outValue := range out {
+			var luaOut lua.LValue
+
+			switch outValue.Kind() {
+			case reflect.String:
+				luaOut = lua.LString(outValue.String())
+			case reflect.Bool:
+				luaOut = lua.LBool(outValue.Bool())
+			default:
+				if IsNumeric(outValue.Kind()) {
+					luaOut = lua.LNumber(outValue.Convert(reflect.TypeFor[float64]()).Float())
+
+					break
+				}
+
+				l.Error(lua.LString(fmt.Sprintf("unsupported type '%v'", outValue.Kind())), 2)
+			}
+
+			l.Push(luaOut)
+		}
+
+		return fn.Type().NumOut()
+	}, nil
 }
