@@ -166,7 +166,7 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 	switch n := node.(type) {
 	case *ExposeTableNode:
 		if n.Value != nil {
-			panic("struct reflection not implemented") // TODO: convert struct fields into exposed objects.
+			return nil, fmt.Errorf("struct reflection not yet implemented: %w", ErrNotImplemented) // TODO: convert struct fields into exposed objects.
 		}
 
 		table := b.state.NewTable()
@@ -193,7 +193,7 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 			return fn, nil
 		}
 
-		panic("functions with children not implemented yet") // TODO: implement functions with children.
+		return nil, fmt.Errorf("functions with children not implemented yet: %w", ErrNotImplemented) // TODO: implement functions with children.
 	case *ExposeValueNode:
 		switch n.Value.Kind() {
 		case reflect.Bool:
@@ -229,7 +229,7 @@ func (b *GopherBackend) setHandle(handle reflect.Value, luaVal lua.LValue) error
 	case lua.LNumber:
 		handleE.Set(reflect.ValueOf(float64(v)).Convert(handleE.Type()))
 	case *lua.LTable:
-		panic("struct handles not implemented")
+		return fmt.Errorf("struct handles not implemented yet: %w", ErrNotImplemented)
 	default:
 		return ErrInvalidState
 	}
@@ -245,7 +245,7 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 	fnTyp := fn.Type()
 
 	if fnTyp.IsVariadic() {
-		panic("variadic functions are not implemented") // TODO: implement variadics.
+		return nil, fmt.Errorf("variadic functions not implemented yet: %w", ErrNotImplemented) // TODO: implement variadics.
 	}
 
 	for in := range fnTyp.Ins() {

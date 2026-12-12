@@ -13,6 +13,9 @@ var (
 	// ErrInvalidExposedType indicates an exposed type is not the type it should be, it may be because it was reassigned from Lua code, by use
 	// of unsafe code violating validations or by a backend bug.
 	ErrInvalidExposedType = errors.New("exposed type has an invalid type, maybe it was reassigned from lua code?")
+
+	// ErrNotImplemented indicates a feature is not implemented in current backend yet.
+	ErrNotImplemented = errors.New("feature not implemented in this backend yet")
 )
 
 // ExposeOptions is an internal backend options, you should only interact with it if you are developing a custom [Backend].
