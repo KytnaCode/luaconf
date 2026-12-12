@@ -92,7 +92,7 @@ func (t *ExposeTree) SetPath(path Path, value reflect.Value) error {
 	return t.Nodes[path[0]].SetPath(path[1:], value)
 }
 
-// NodeGetPath returns a node descendant at the given path. It returns itself for an empty [Path].
+// NodeGetPath returns a node descendant at the given path. It returns itself for an empty [Path]. ExposeNode MUST NOT be nil.
 //
 // Returns [ErrNodeNotFound] if node not exists, [ErrNodeChildrenCannotBeGet] if trying to index a value node.
 func NodeGetPath(node ExposeNode, path Path) (ExposeNode, error) {
@@ -125,7 +125,7 @@ func NodeGetPath(node ExposeNode, path Path) (ExposeNode, error) {
 
 		return NodeGetPath(child, path[1:])
 	default:
-		panic("unknown node type")
+		return nil, ErrInvalidState
 	}
 }
 

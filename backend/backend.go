@@ -1,7 +1,13 @@
 // Package backends implements luaconf backend and contains types for implementing your own.
 package backend
 
-import "io"
+import (
+	"errors"
+	"io"
+)
+
+// ErrInvalidState indicates a bug in this library or backend or some invariant violated by unsafe code.
+var ErrInvalidState = errors.New("backend reached an invalid impossible state cause a bug or use of unsafe code")
 
 // ExposeOptions is an internal backend options, you should only interact with it if you are developing a custom [Backend].
 type ExposeOptions struct {
