@@ -61,6 +61,15 @@ func Gopher(opts ...GopherOption) *GopherBackend {
 	}
 }
 
+// Close closes backend. Implements [io.Closer].
+func (b *GopherBackend) Close() error {
+	if !b.state.IsClosed() {
+		b.state.Close()
+	}
+
+	return nil
+}
+
 // Expose exposes a value at the given path. Implements [Backend].
 func (b *GopherBackend) Expose(path string, val any, opts *ExposeOptions) error {
 	if opts != nil && opts.Handle {
