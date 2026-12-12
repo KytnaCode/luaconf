@@ -55,6 +55,52 @@ func TestExposeTree_ShouldSetValues(t *testing.T) {
 	}
 }
 
+func TestExposeTree_ShoulSetPointerValuesAsItsPointingElement(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]reflect.Value{
+		"true":    reflect.ValueOf(new(true)),
+		"false":   reflect.ValueOf(new(false)),
+		"int":     reflect.ValueOf(new(int(325342643))),
+		"int64":   reflect.ValueOf(new(int64(325342643))),
+		"int32":   reflect.ValueOf(new(int32(32534))),
+		"int16":   reflect.ValueOf(new(int16(3243))),
+		"int8":    reflect.ValueOf(new(int8(123))),
+		"float64": reflect.ValueOf(new(float64(3.1415))),
+		"float32": reflect.ValueOf(new(float32(2.717))),
+		"string":  reflect.ValueOf(new(string("hello world"))),
+	}
+
+	for name, val := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			const path = "my_value"
+
+			tree := backend.NewExposeTree()
+
+			err := tree.SetPath(backend.PathFromString(path), val)
+			if err != nil {
+				t.Fatalf("could not set value in path: %v", err)
+			}
+
+			got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+			if err != nil {
+				t.Fatalf("could not get node: %v", err)
+			}
+
+			gotValue, ok := got.(*backend.ExposeValueNode)
+			if !ok {
+				t.Fatalf("expected node to be of type ExposeValueNode: %T", got)
+			}
+
+			if !gotValue.Value.Equal(val.Elem()) {
+				t.Fatalf("expected value to be '%v' got '%v'", val.Interface(), gotValue.Value.Interface())
+			}
+		})
+	}
+}
+
 func TestExposeTree_ShouldSetNestedValues(t *testing.T) {
 	t.Parallel()
 

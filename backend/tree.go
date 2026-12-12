@@ -245,9 +245,17 @@ func (n *ExposeValueNode) Kind() exposeNodeKind {
 }
 
 // SetPath should be called with an empty path for set itself value, when trying to set a child path it will return [ErrNodeChildrenCannotBeGet].
+//
+// Resolves pointers with any levels of indirection.
+//
+// Implements [ExposeNode].
 func (n *ExposeValueNode) SetPath(path Path, val reflect.Value) error {
 	if len(path) != 0 {
 		return ErrNodeChildrenCannotBeSet
+	}
+
+	for val.Kind() == reflect.Pointer {
+		val = val.Elem()
 	}
 
 	n.Value = val
