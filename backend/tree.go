@@ -148,7 +148,7 @@ type ExposeTableNode struct {
 	Value *reflect.Value
 
 	// Children contain children nodes, may be empty but never nil.
-	Children map[string]ExposeNode
+	Children map[any]ExposeNode
 
 	// Metamethods contains Go functions for metamethods, can never be empty.
 	Metamethods map[string]reflect.Value
@@ -160,9 +160,65 @@ type ExposeTableNode struct {
 // NewTableNode creates a new [ExposeTableNode]. It should be used as the safe way to create a [ExposeTableNode].
 func NewTableNode() *ExposeTableNode {
 	return &ExposeTableNode{
-		Children:    make(map[string]ExposeNode),
+		Children:    make(map[any]ExposeNode),
 		Metamethods: make(map[string]reflect.Value),
 	}
+}
+
+// NewSliceNode creates a new [ExposeTableNode] for a slice.
+//
+// val MUST be of kind slice.
+func NewSliceNode(val reflect.Value) (*ExposeTableNode, error) {
+	children := make(map[any]ExposeNode)
+
+	for i := range val.Len() {
+		elem := val.Index(i)
+
+		elemNode, err := nodeFromVal(val)
+		if err != nil {
+			return nil, err
+		}
+
+		err = elemNode.SetPath(EmptyPath(), elem, &ExposeOptions{Handle: false})
+		if err != nil {
+			return nil, err
+		}
+
+		children[i+1] = elemNode
+	}
+
+	return &ExposeTableNode{
+		Children:    children,
+		Metamethods: make(map[string]reflect.Value),
+	}, nil
+}
+
+// NewMapNode creates a new [ExposeTableNode] for a map.
+//
+// val MUST be of kind map.
+func NewMapNode(val reflect.Value) (*ExposeTableNode, error) {
+	children := make(map[any]ExposeNode)
+
+	for _, key := range val.MapKeys() {
+		elem := val.MapIndex(key)
+
+		elemNode, err := nodeFromVal(val)
+		if err != nil {
+			return nil, err
+		}
+
+		err = elemNode.SetPath(EmptyPath(), elem, &ExposeOptions{Handle: false})
+		if err != nil {
+			return nil, err
+		}
+
+		children[key] = elemNode
+	}
+
+	return &ExposeTableNode{
+		Children:    children,
+		Metamethods: make(map[string]reflect.Value),
+	}, nil
 }
 
 // Kind returns [KindTable]. Implements [ExposeNode].
@@ -182,8 +238,8 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *ExposeOpti
 			val = val.Elem()
 		}
 
-		if val.Kind() != reflect.Struct {
-			return fmt.Errorf("expected a struct: %w", ErrInvalidValue)
+		if !IsTable(val.Kind()) {
+			return fmt.Errorf("expected a table: %w", ErrInvalidValue)
 		}
 
 		n.Value = &val
@@ -222,6 +278,10 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 		return NewFunctionNode(), nil
 	case reflect.Pointer:
 		return nodeFromVal(val.Elem())
+	case reflect.Slice:
+		return NewSliceNode(val)
+	case reflect.Map:
+		return NewMapNode(val)
 	default:
 		if IsPrimitive(val.Kind()) {
 			return &ExposeValueNode{}, nil
@@ -271,7 +331,7 @@ func (n *ExposeValueNode) SetPath(path Path, val reflect.Value, opts *ExposeOpti
 type ExposeFunctionNode struct {
 	// Children contain children values, its responsibility of backend to decide if support function children items (converting them into a table with __call metamethod) or forbid them. May be
 	// empty but never nil.
-	Children map[string]ExposeNode
+	Children map[any]ExposeNode
 
 	// Value contains function value.
 	Value reflect.Value
@@ -283,7 +343,7 @@ type ExposeFunctionNode struct {
 // NewFunctionNode creates a new [ExposeFunctionNode]. This should be used as the safe way to create a [ExposeFunctionNode].
 func NewFunctionNode() *ExposeFunctionNode {
 	return &ExposeFunctionNode{
-		Children: make(map[string]ExposeNode),
+		Children: make(map[any]ExposeNode),
 	}
 }
 

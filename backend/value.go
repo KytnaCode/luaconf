@@ -54,3 +54,18 @@ func IsPrimitive(kind reflect.Kind) bool {
 		return false
 	}
 }
+
+// IsTable returns true if value is an appropriate Lua table.
+//
+// It supports:
+// * reflect.Struct
+// * reflect.Slice
+// * reflect.Map
+func IsTable(val reflect.Kind) bool {
+	switch val {
+	case reflect.Struct, reflect.Slice, reflect.Map:
+		return true
+	default:
+		return false
+	}
+}

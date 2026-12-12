@@ -166,7 +166,7 @@ func (b *GopherBackend) getVal(path Path, parent lua.LValue) (lua.LValue, error)
 func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, error) {
 	switch n := node.(type) {
 	case *ExposeTableNode:
-		if n.Value != nil {
+		if n.Value != nil && n.Value.Kind() == reflect.Struct {
 			return nil, fmt.Errorf("struct reflection not yet implemented: %w", ErrNotImplemented) // TODO: convert struct fields into exposed objects.
 		}
 
@@ -178,7 +178,12 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 				return nil, err
 			}
 
-			table.RawSet(lua.LString(segment), c)
+			key, err := b.keyToLua(reflect.ValueOf(segment))
+			if err != nil {
+				return nil, err
+			}
+
+			table.RawSet(key, c)
 		}
 
 		return table, nil
@@ -194,7 +199,7 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 			return fn, nil
 		}
 
-		values := make(map[string]lua.LValue)
+		values := make(map[any]lua.LValue)
 
 		for segment, child := range n.Children {
 			c, err := b.exposeNode(path[1:], child)
@@ -217,7 +222,7 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 			ud := l.CheckUserData(1)
 			key := l.CheckString(2)
 
-			fields, ok := ud.Value.(map[string]lua.LValue)
+			fields, ok := ud.Value.(map[any]lua.LValue)
 			if !ok {
 				l.ArgError(1, "invalid function table")
 			}
@@ -243,7 +248,7 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 			key := l.CheckString(2)
 			val := l.Get(3)
 
-			fields, ok := ud.Value.(map[string]lua.LValue)
+			fields, ok := ud.Value.(map[any]lua.LValue)
 			if !ok {
 				l.ArgError(1, "invalid function table")
 			}
@@ -293,7 +298,120 @@ func (b *GopherBackend) setHandle(handle reflect.Value, luaVal lua.LValue) error
 	case lua.LNumber:
 		handleE.Set(reflect.ValueOf(float64(v)).Convert(handleE.Type()))
 	case *lua.LTable:
-		return fmt.Errorf("struct handles not implemented yet: %w", ErrNotImplemented)
+		switch handleE.Kind() {
+		case reflect.Struct:
+			return fmt.Errorf("struct handles not implemented yet: %w", ErrNotImplemented)
+		case reflect.Slice:
+			got := reflect.MakeSlice(handleE.Type(), v.Len(), v.Len())
+
+			last := 0
+
+			var err error
+
+			v.ForEach(func(l1, l2 lua.LValue) {
+				// Indexes must be consecutive integers.
+				index, ok := l1.(lua.LNumber)
+				if !ok {
+					err = fmt.Errorf("slice has not integer keys: %w", ErrInvalidExposedType)
+
+					return
+				}
+
+				// Lua is 1-based indexed.
+				if last != int(index)-1 {
+					err = fmt.Errorf("slice has not consecutive keys, use map instead: %w", ErrInvalidExposedType)
+
+					return
+				}
+
+				elem := got.Index(last)
+
+				last += 1
+
+				// Resolve pointers.
+				for elem.Kind() == reflect.Pointer {
+					// Avoid nil pointers.
+					elem.Set(reflect.New(elem.Type().Elem()))
+					elem = elem.Elem()
+				}
+
+				var elemValue reflect.Value
+
+				elemValue, err = b.luaToValue(l2, handleE.Type().Elem())
+				if err != nil {
+					return
+				}
+
+				elem.Set(elemValue)
+
+			})
+			if err != nil {
+				return err
+			}
+
+			handleE.Set(got)
+		case reflect.Map:
+			got := reflect.MakeMapWithSize(handleE.Type(), v.Len())
+
+			var err error
+
+			v.ForEach(func(l1, l2 lua.LValue) {
+				// Create an addressable key type, final key will be key.Elem().
+				key := reflect.New(handleE.Type().Key())
+
+				// keyE will be the inner primitive value. Deference once as `reflect.New` gave us a new pointer.
+				keyE := key.Elem()
+
+				// If key type itself is a pointer, deference it.
+				for keyE.Kind() == reflect.Pointer {
+					keyE.Set(reflect.New(keyE.Type().Elem())) // Avoid nil pointers.
+					keyE = keyE.Elem()
+				}
+
+				var gotKey reflect.Value
+
+				// luaToValue returns the inner primitive value.
+				gotKey, err = b.luaToValue(l1, handleE.Type().Key())
+				if err != nil {
+					return
+				}
+
+				// Set inner value.
+				keyE.Set(gotKey)
+
+				// Create an addressable map element. Final element will be `elem.Elem()`.
+				elem := reflect.New(handleE.Type().Elem())
+
+				// elemE will be the inner primitive value. `reflect.New` gave us a new pointer, deference it.
+				elemE := elem.Elem()
+
+				// If map element itself is a pointer, deference it.
+				for elemE.Kind() == reflect.Pointer {
+					elemE.Set(reflect.New(elemE.Type().Elem())) // Avoid nil pointers.
+					elemE = elemE.Elem()
+				}
+
+				var elemValue reflect.Value
+
+				elemValue, err = b.luaToValue(l2, handleE.Type().Elem())
+				if err != nil {
+					return
+				}
+
+				// Set inner value.
+				elemE.Set(elemValue)
+
+				// Set map element, note key and elem are pointers to final values, we're using `key.Elem` and `elem.Elem` instead of `keyE` and `elemE`
+				// as `keyE` and `elemE` deference pointers recursively to get a primitive value, `key.Elem` and `elem.Elem` preserve pointer keys and
+				// values.
+				got.SetMapIndex(key.Elem(), elem.Elem())
+			})
+			if err != nil {
+				return err
+			}
+
+			handleE.Set(got)
+		}
 	default:
 		return ErrInvalidState
 	}
@@ -369,4 +487,57 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 
 		return fn.Type().NumOut()
 	}, nil
+}
+
+func (b *GopherBackend) keyToLua(val reflect.Value) (lua.LValue, error) {
+	switch val.Kind() {
+	case reflect.String:
+		return lua.LString(val.String()), nil
+	case reflect.Bool:
+		return lua.LBool(val.Bool()), nil
+	case reflect.Slice, reflect.Map, reflect.Struct:
+		return nil, fmt.Errorf("lua table keys are not implemented yet: %w", ErrNotImplemented)
+	default:
+		if IsNumeric(val.Kind()) {
+			return lua.LNumber(val.Convert(reflect.TypeFor[float64]()).Float()), nil
+		}
+
+		return nil, fmt.Errorf("unsupported type for table key: %w", ErrUnsupportedType)
+	}
+}
+
+func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect.Value, error) {
+	got := reflect.New(typ)
+	elemTyp := got.Type().Elem()
+
+	for elemTyp.Kind() == reflect.Pointer {
+		elemTyp = elemTyp.Elem()
+	}
+
+	gotE := got.Elem()
+
+	for gotE.Kind() == reflect.Pointer {
+		gotE.Set(reflect.New(gotE.Type().Elem()))
+		gotE = gotE.Elem()
+	}
+
+	switch v := luaVal.(type) {
+	case lua.LNumber:
+		gotE.Set(reflect.ValueOf(float64(v)).Convert(elemTyp))
+	case lua.LString:
+		gotE.Set(reflect.ValueOf(string(v)).Convert(elemTyp))
+	case lua.LBool:
+		gotE.Set(reflect.ValueOf(bool(v)).Convert(elemTyp))
+	case *lua.LTable:
+		return reflect.Value{}, fmt.Errorf("could not convert lua table to go value yet: %w", ErrNotImplemented)
+	default:
+		return reflect.Value{}, fmt.Errorf("value of type '%v' not supported: %w", v.Type(), ErrUnsupportedType)
+	}
+
+	for got.Kind() == reflect.Pointer {
+
+		got = got.Elem()
+	}
+
+	return got, nil
 }
