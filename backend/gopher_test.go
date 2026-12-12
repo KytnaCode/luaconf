@@ -28,6 +28,12 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	t.Parallel()
 
 	back := backend.Gopher()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
 
 	type Values struct {
 		MyInt     int
@@ -135,6 +141,12 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	expectedResult := greet(name)
 
 	back := backend.Gopher()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
 
 	var errs error
 
@@ -171,6 +183,12 @@ func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
 	expectedResult := greet(name)
 
 	back := backend.Gopher()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
 
 	var errs error
 
