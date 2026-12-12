@@ -215,22 +215,7 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *ExposeOpti
 
 // nodeFromVal creates a node from a reflection value. Returns [ErrUnsupportedType] for unsupported types.
 func nodeFromVal(val reflect.Value) (ExposeNode, error) {
-	switch val.Type().Kind() {
-	case reflect.String,
-		reflect.Bool,
-		reflect.Float64,
-		reflect.Float32,
-		reflect.Int,
-		reflect.Int64,
-		reflect.Int32,
-		reflect.Int16,
-		reflect.Int8,
-		reflect.Uint,
-		reflect.Uint64,
-		reflect.Uint32,
-		reflect.Uint16,
-		reflect.Uint8:
-		return &ExposeValueNode{}, nil
+	switch val.Kind() {
 	case reflect.Struct:
 		return NewTableNode(), nil
 	case reflect.Func:
@@ -238,6 +223,10 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 	case reflect.Pointer:
 		return nodeFromVal(val.Elem())
 	default:
+		if IsPrimitive(val.Kind()) {
+			return &ExposeValueNode{}, nil
+		}
+
 		return nil, fmt.Errorf("could not expose value of type '%v': %w", val.Kind(), ErrUnsupportedType)
 	}
 }

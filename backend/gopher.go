@@ -185,24 +185,15 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 		panic("functions not implemented") // TODO: allow exposing functions.
 	case *ExposeValueNode:
 		switch n.Value.Kind() {
-		case reflect.Int,
-			reflect.Int64,
-			reflect.Int32,
-			reflect.Int16,
-			reflect.Int8,
-			reflect.Uint,
-			reflect.Uint64,
-			reflect.Uint32,
-			reflect.Uint16,
-			reflect.Uint8,
-			reflect.Float64,
-			reflect.Float32:
-			return lua.LNumber(n.Value.Convert(reflect.TypeFor[float64]()).Float()), nil
 		case reflect.Bool:
 			return lua.LBool(n.Value.Bool()), nil
 		case reflect.String:
 			return lua.LString(n.Value.String()), nil
 		default:
+			if IsNumeric(n.Value.Kind()) {
+				return lua.LNumber(n.Value.Convert(reflect.TypeFor[float64]()).Float()), nil
+			}
+
 			return nil, fmt.Errorf("value of type '%v' not supported: %w", n.Value.Kind(), ErrUnsupportedType)
 		}
 	default:
