@@ -95,7 +95,7 @@ func (b *GopherBackend) Source(mainFile io.Reader) error {
 
 	// 1. For each root note.
 	for segment, node := range b.exposeTree.Nodes {
-		val, err := b.exposeNode(node) // 2. Create a Lua value (may be a primitive or a table with its children).
+		val, err := b.exposeNode(PathFromString(segment), node) // 2. Create a Lua value (may be a primitive or a table with its children).
 		if err != nil {
 			errs = errors.Join(errs, err)
 
@@ -138,15 +138,12 @@ func (b *GopherBackend) Source(mainFile io.Reader) error {
 		}
 
 		// Handle is for a child node.
-
-		rootTable, ok := rootVal.(*lua.LTable)
-		if !ok {
-			return fmt.Errorf("expected value at '%s' to be a table: %w", path, ErrInvalidExposedType)
+		child := b.state.GetField(rootVal, path[1])
+		if child == nil {
+			return fmt.Errorf("expected value at '%s' to be not nil: %w", path[0:2], ErrInvalidExposedType)
 		}
 
-		child := rootTable.RawGetString(path[1])
-
-		val, err := b.getVal(path[1:], child)
+		val, err := b.getVal(path[2:], child)
 		errs = errors.Join(errs, err)
 
 		err = b.setHandle(reflectHandle, val)
@@ -161,17 +158,12 @@ func (b *GopherBackend) getVal(path Path, parent lua.LValue) (lua.LValue, error)
 		return parent, nil
 	}
 
-	parentTable, ok := parent.(*lua.LTable)
-	if !ok {
-		return nil, fmt.Errorf("expected value at '%s' to be a table: %w", path, ErrInvalidExposedType)
-	}
-
-	val := parentTable.RawGetString(path[0])
+	val := b.state.GetField(parent, path[0])
 
 	return b.getVal(path[1:], val)
 }
 
-func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
+func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, error) {
 	switch n := node.(type) {
 	case *ExposeTableNode:
 		if n.Value != nil {
@@ -181,7 +173,7 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 		table := b.state.NewTable()
 
 		for segment, child := range n.Children {
-			c, err := b.exposeNode(child)
+			c, err := b.exposeNode(path[1:], child)
 			if err != nil {
 				return nil, err
 			}
@@ -191,18 +183,81 @@ func (b *GopherBackend) exposeNode(node ExposeNode) (lua.LValue, error) {
 
 		return table, nil
 	case *ExposeFunctionNode:
-		if len(n.Children) == 0 {
-			luaFn, err := b.luaFuncFromGo(n.Value)
-			if err != nil {
-				return nil, err
-			}
+		luaFn, err := b.luaFuncFromGo(n.Value)
+		if err != nil {
+			return nil, err
+		}
 
+		if len(n.Children) == 0 {
 			fn := b.state.NewFunction(luaFn)
 
 			return fn, nil
 		}
 
-		return nil, fmt.Errorf("functions with children not implemented yet: %w", ErrNotImplemented) // TODO: implement functions with children.
+		values := make(map[string]lua.LValue)
+
+		for segment, child := range n.Children {
+			c, err := b.exposeNode(path[1:], child)
+			if err != nil {
+				return nil, err
+			}
+
+			values[segment] = c
+		}
+
+		metatable := b.state.NewTable()
+
+		b.state.SetField(metatable, "__call", b.state.NewFunction(func(l *lua.LState) int {
+			l.Remove(1)
+
+			return luaFn(l)
+		}))
+
+		b.state.SetField(metatable, "__index", b.state.NewFunction(func(l *lua.LState) int {
+			ud := l.CheckUserData(1)
+			key := l.CheckString(2)
+
+			fields, ok := ud.Value.(map[string]lua.LValue)
+			if !ok {
+				l.ArgError(1, "invalid function table")
+			}
+
+			v, ok := fields[key]
+			if ok {
+				l.Push(v)
+
+				return 1
+			}
+
+			if fn := l.GetField(l.GetField(metatable, "__index"), key); fn != nil {
+				l.Push(fn)
+			} else {
+				l.Push(nil)
+			}
+
+			return 1
+		}))
+
+		b.state.SetField(metatable, "__newindex", b.state.NewFunction(func(l *lua.LState) int {
+			ud := l.CheckUserData(1)
+			key := l.CheckString(2)
+			val := l.Get(3)
+
+			fields, ok := ud.Value.(map[string]lua.LValue)
+			if !ok {
+				l.ArgError(1, "invalid function table")
+			}
+
+			fields[key] = val
+
+			return 0
+		}))
+
+		table := b.state.NewUserData()
+		table.Value = values
+		table.Metatable = metatable
+
+		return table, nil
 	case *ExposeValueNode:
 		switch n.Value.Kind() {
 		case reflect.Bool:
