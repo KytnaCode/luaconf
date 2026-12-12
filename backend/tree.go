@@ -66,7 +66,7 @@ func (t *ExposeTree) Kind() exposeNodeKind {
 // of indirection).
 //
 // Implements [ExposeNode].
-func (t *ExposeTree) SetPath(path Path, value reflect.Value) error {
+func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *ExposeOptions) error {
 	if len(path) == 0 {
 		return ErrNoRootNode
 	}
@@ -89,7 +89,7 @@ func (t *ExposeTree) SetPath(path Path, value reflect.Value) error {
 		t.Nodes[path[0]] = node
 	}
 
-	return t.Nodes[path[0]].SetPath(path[1:], value)
+	return t.Nodes[path[0]].SetPath(path[1:], value, opts)
 }
 
 // NodeGetPath returns a node descendant at the given path. It returns itself for an empty [Path]. ExposeNode MUST NOT be nil.
@@ -136,7 +136,7 @@ type ExposeNode interface {
 	Kind() exposeNodeKind
 
 	// SetPath sets a value at the given [Path]. Set itself value on called with an empty path.
-	SetPath(path Path, val reflect.Value) error
+	SetPath(path Path, val reflect.Value, opts *ExposeOptions) error
 }
 
 // ExposeTableNode is a [ExposeNode] representing a table. Should be created with [NewTableNode].
@@ -152,6 +152,9 @@ type ExposeTableNode struct {
 
 	// Metamethods contains Go functions for metamethods, can never be empty.
 	Metamethods map[string]reflect.Value
+
+	// Options are [ExposeOptions] for this value.
+	Options *ExposeOptions
 }
 
 // NewTableNode creates a new [ExposeTableNode]. It should be used as the safe way to create a [ExposeTableNode].
@@ -173,7 +176,7 @@ func (n *ExposeTableNode) Kind() exposeNodeKind {
 // (even with multiple levels of indirection).
 //
 // Implements [ExposeNode].
-func (n *ExposeTableNode) SetPath(path Path, val reflect.Value) error {
+func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
 	if len(path) == 0 {
 		for val.Kind() == reflect.Pointer {
 			val = val.Elem()
@@ -184,6 +187,7 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value) error {
 		}
 
 		n.Value = &val
+		n.Options = opts
 
 		return nil
 	}
@@ -206,7 +210,7 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value) error {
 		n.Children[path[0]] = node
 	}
 
-	return n.Children[path[0]].SetPath(path[1:], val)
+	return n.Children[path[0]].SetPath(path[1:], val, opts)
 }
 
 // nodeFromVal creates a node from a reflection value. Returns [ErrUnsupportedType] for unsupported types.
@@ -237,6 +241,9 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 type ExposeValueNode struct {
 	// Primitive
 	Value reflect.Value
+
+	// Options contains [ExposeOptions] for current value.
+	Options *ExposeOptions
 }
 
 // Kind returns [KindValue].
@@ -249,7 +256,7 @@ func (n *ExposeValueNode) Kind() exposeNodeKind {
 // Resolves pointers with any levels of indirection.
 //
 // Implements [ExposeNode].
-func (n *ExposeValueNode) SetPath(path Path, val reflect.Value) error {
+func (n *ExposeValueNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
 	if len(path) != 0 {
 		return ErrNodeChildrenCannotBeSet
 	}
@@ -259,6 +266,7 @@ func (n *ExposeValueNode) SetPath(path Path, val reflect.Value) error {
 	}
 
 	n.Value = val
+	n.Options = opts
 
 	return nil
 }
@@ -273,6 +281,9 @@ type ExposeFunctionNode struct {
 
 	// Value contains function value.
 	Value reflect.Value
+
+	// Options are [ExposeOptions] for current value.
+	Options *ExposeOptions
 }
 
 // NewFunctionNode creates a new [ExposeFunctionNode]. This should be used as the safe way to create a [ExposeFunctionNode].
@@ -292,7 +303,7 @@ func (n *ExposeFunctionNode) Kind() exposeNodeKind {
 //	It allows set children elements, is responsibility of backend to allow functions with children elements or forbid them. Resolves pointer types with any level of indirection.
 //
 // Implements [ExposeNode].
-func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value) error {
+func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
 	if len(path) == 0 {
 		for val.Kind() == reflect.Pointer {
 			val = val.Elem()
@@ -303,6 +314,7 @@ func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value) error {
 		}
 
 		n.Value = val
+		n.Options = opts
 
 		return nil
 	}
@@ -323,5 +335,5 @@ func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value) error {
 		n.Children[path[0]] = node
 	}
 
-	return n.Children[path[0]].SetPath(path[1:], val)
+	return n.Children[path[0]].SetPath(path[1:], val, opts)
 }
