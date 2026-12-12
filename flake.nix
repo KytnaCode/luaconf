@@ -10,10 +10,9 @@
     eachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
   in {
     devShells = eachSystem (pkgs: {
-      default = pkgs.mkShellNoCC {
+      default = pkgs.mkShell {
         packages = with pkgs; [
           go
-          govulncheck
           golangci-lint
           just
         ];
