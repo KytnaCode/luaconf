@@ -11,6 +11,10 @@ const PathSeparator = "."
 // Path represents the path of a Go exposed object.
 type Path []string
 
+func (p Path) String() string {
+	return strings.Join(p, PathSeparator)
+}
+
 // EmptyPath returns the empty path.
 func EmptyPath() Path {
 	return Path([]string{})

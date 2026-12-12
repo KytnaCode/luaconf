@@ -6,12 +6,19 @@ import (
 	"io"
 )
 
-// ErrInvalidState indicates a bug in this library or backend or some invariant violated by unsafe code.
-var ErrInvalidState = errors.New("backend reached an invalid impossible state cause a bug or use of unsafe code")
+var (
+	// ErrInvalidState indicates a bug in this library or backend or some invariant violated by unsafe code.
+	ErrInvalidState = errors.New("backend reached an invalid impossible state cause a bug or use of unsafe code")
+
+	// ErrInvalidExposedType indicates an exposed type is not the type it should be, it may be because it was reassigned from Lua code, by use
+	// of unsafe code violating validations or by a backend bug.
+	ErrInvalidExposedType = errors.New("exposed type has an invalid type, maybe it was reassigned from lua code?")
+)
 
 // ExposeOptions is an internal backend options, you should only interact with it if you are developing a custom [Backend].
 type ExposeOptions struct {
 	AsClass bool
+	Handle  bool
 }
 
 type luaExecutor interface {
