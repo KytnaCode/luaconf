@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"text/template"
 
@@ -118,5 +120,77 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	if !reflect.DeepEqual(expectedValues, gotValues) {
 		t.Log("Sourced values don't match expected ones")
 		t.Fatalf("Expected:\n%v\n-----\nGot:\n%v", marshal(t, expectedValues), marshal(t, gotValues))
+	}
+}
+
+func TestGopherBackendShouldExposeFunctions(t *testing.T) {
+	t.Parallel()
+
+	greet := func(name string) string {
+		return fmt.Sprintf("Hello %s", name)
+	}
+
+	const name = "Atsuko Kagari"
+
+	expectedResult := greet(name)
+
+	back := backend.Gopher()
+
+	var errs error
+
+	var gotResult string
+
+	errs = errors.Join(errs, back.Expose("greet", greet, nil))
+	errs = errors.Join(errs, back.Expose("result", &gotResult, &backend.ExposeOptions{Handle: true}))
+
+	if errs != nil {
+		t.Fatalf("could not expose function and/or result: %v", errs)
+	}
+
+	mainFIle := strings.NewReader(fmt.Sprintf("result = greet(\"%s\")", name))
+
+	err := back.Source(mainFIle)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if expectedResult != gotResult {
+		t.Fatalf("expected result to be '%v' got '%v'", expectedResult, gotResult)
+	}
+}
+
+func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
+	t.Parallel()
+
+	greet := func(name string) string {
+		return fmt.Sprintf("Hello %s", name)
+	}
+
+	const name = "Atsuko Kagari"
+
+	expectedResult := greet(name)
+
+	back := backend.Gopher()
+
+	var errs error
+
+	var gotResult string
+
+	errs = errors.Join(errs, back.Expose("nested.greet", greet, nil))
+	errs = errors.Join(errs, back.Expose("result", &gotResult, &backend.ExposeOptions{Handle: true}))
+
+	if errs != nil {
+		t.Fatalf("could not expose function and/or result: %v", errs)
+	}
+
+	mainFIle := strings.NewReader(fmt.Sprintf("result = nested.greet(\"%s\")", name))
+
+	err := back.Source(mainFIle)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if expectedResult != gotResult {
+		t.Fatalf("expected result to be '%v' got '%v'", expectedResult, gotResult)
 	}
 }
