@@ -658,3 +658,96 @@ func TestGopherBackendShouldExposeStructs(t *testing.T) {
 		t.Fatalf("could not source lua code: %v", err)
 	}
 }
+
+func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
+	t.Parallel()
+
+	type MyStruct struct {
+		StringField   string
+		WithStructTag bool `luaconf:"struct_tag"`
+		//nolint:unused // for testing porpuses.
+		unexported string
+		OmitEmpty  map[string]int `luaconf:",omitempty"`
+		OmitZero   []string       `luaconf:",omitzero"`
+
+		Recursive *MyStruct `luaconf:",omitempty"`
+	}
+
+	back := backend.Gopher()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	expected := MyStruct{
+		StringField:   "hello world",
+		unexported:    "unexported",
+		WithStructTag: true,
+		OmitEmpty:     map[string]int{},
+		OmitZero:      []string{},
+		Recursive: &MyStruct{
+			StringField: "hello again",
+		},
+	}
+
+	var got MyStruct
+
+	err := back.Expose("my_struct", &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose struct: %v", err)
+	}
+
+	tmplText := `
+	my_struct.StringField = "{{.StringField}}"
+	my_struct.unexported = "unexported" -- This shouldn't do anything
+	my_struct.struct_tag = {{.WithStructTag}}
+	my_struct.OmitEmpty = {}
+	my_struct.OmitZero = {}
+	my_struct.Recursive = {
+		StringField = "{{.Recursive.StringField}}" 
+	}
+	`
+
+	tmpl := template.Must(template.New("mainFile").Parse(tmplText))
+
+	var buf bytes.Buffer
+
+	err = tmpl.Execute(&buf, expected)
+	if err != nil {
+		t.Fatalf("could not execute mainFile template: %v", err)
+	}
+
+	err = back.Source(&buf)
+	if err != nil {
+		t.Fatalf("could not source lua code: %v", err)
+	}
+
+	if got.StringField != expected.StringField {
+		t.Errorf("expected StringField to be '%v', got '%v'", expected.StringField, got.StringField)
+	}
+
+	if got.unexported != "" {
+		t.Errorf("expected unexported field to be untouched, got '%v'", got.unexported)
+	}
+
+	if got.WithStructTag != expected.WithStructTag {
+		t.Errorf("expected WithStructTag to be '%v', got '%v'", expected.WithStructTag, got.WithStructTag)
+	}
+
+	if got.OmitEmpty != nil {
+		t.Errorf("expected OmitEmpty to be nil, got '%v'", got.OmitEmpty)
+	}
+
+	if got.OmitZero == nil || len(got.OmitZero) != 0 {
+		t.Errorf("expected OmitZero to be not nil and have length zero, got '%v'", got.OmitZero)
+	}
+
+	if got.Recursive == nil {
+		t.Error("expected Recursive to be not nil")
+	}
+
+	if got.Recursive.StringField != expected.Recursive.StringField {
+		t.Errorf("expected Recursive.StringField to be '%v', got '%v'", expected.Recursive.StringField, got.Recursive.StringField)
+	}
+}
