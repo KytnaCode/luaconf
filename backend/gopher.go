@@ -383,6 +383,9 @@ func (b *GopherBackend) goToLua(val reflect.Value) (lua.LValue, error) {
 	case reflect.Struct:
 		return b.structToLua(val)
 	case reflect.Pointer:
+		if val.IsNil() {
+			val.Set(reflect.New(val.Type().Elem()))
+		}
 		return b.goToLua(val.Elem())
 	default:
 		if IsNumeric(val.Kind()) {
