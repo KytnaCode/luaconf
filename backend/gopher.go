@@ -326,17 +326,7 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 		return nil, fmt.Errorf("variadic functions not implemented yet: %w", ErrNotImplemented) // TODO: implement variadics.
 	}
 
-	for in := range fnTyp.Ins() {
-		if !IsPrimitive(in.Kind()) {
-			return nil, fmt.Errorf("not primitive types are not supported for parameter types yet: %w", ErrUnsupportedType)
-		}
-	}
-
-	for out := range fnTyp.Outs() {
-		if !IsPrimitive(out.Kind()) {
-			return nil, fmt.Errorf("not primitive types are not supported for return types yet: %w", ErrUnsupportedType)
-		}
-	}
+	// Improve function checks to prevent runtime errors.
 
 	return func(l *lua.LState) int {
 		args := make([]reflect.Value, 0, fn.Type().NumIn())
@@ -344,38 +334,33 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 		for i := range fnTyp.NumIn() {
 			arg := fnTyp.In(i)
 
-			switch arg.Kind() {
-			case reflect.String:
-				args = append(args, reflect.ValueOf(l.ToString(i+1)))
-			case reflect.Bool:
-				args = append(args, reflect.ValueOf(l.ToBool(i+1)))
-			default:
-				if IsNumeric(arg.Kind()) {
-					args = append(args, reflect.ValueOf(float64(l.ToNumber(i+1))).Convert(arg))
+			argPtr := reflect.New(arg)
+			argE := argPtr.Elem()
+
+			for argE.Kind() == reflect.Pointer {
+				if argE.IsNil() {
+					argE.Set(reflect.New(argE.Type().Elem()))
 				}
 
-				l.Error(lua.LString(fmt.Sprintf("unsupported type '%v'", arg.Kind())), 2)
+				argE = argE.Elem()
 			}
+
+			argVal, err := b.luaToValue(l.Get(i+1), arg)
+			if err != nil {
+				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
+			}
+
+			argE.Set(argVal)
+
+			args = append(args, argPtr.Elem())
 		}
 
 		out := fn.Call(args)
 
 		for _, outValue := range out {
-			var luaOut lua.LValue
-
-			switch outValue.Kind() {
-			case reflect.String:
-				luaOut = lua.LString(outValue.String())
-			case reflect.Bool:
-				luaOut = lua.LBool(outValue.Bool())
-			default:
-				if IsNumeric(outValue.Kind()) {
-					luaOut = lua.LNumber(outValue.Convert(reflect.TypeFor[float64]()).Float())
-
-					break
-				}
-
-				l.Error(lua.LString(fmt.Sprintf("unsupported type '%v'", outValue.Kind())), 2)
+			luaOut, err := b.goToLua(outValue)
+			if err != nil {
+				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
 			}
 
 			l.Push(luaOut)
