@@ -40,11 +40,9 @@ func (ctx *Context) Close() error {
 	return closer.Close()
 }
 
-// Do execute Lua code from an [io.reader].
-//
-// TODO(docs): Add examples.
-func (ctx *Context) Do(luaCode io.Reader) {
-	err := ctx.backend.Do(luaCode)
+// TODO(docs): Improve docs.
+func (ctx *Context) DoString(luaCode string) {
+	err := ctx.backend.DoString(luaCode)
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 

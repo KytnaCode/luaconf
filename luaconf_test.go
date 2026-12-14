@@ -12,12 +12,12 @@ import (
 )
 
 type TestBackend struct {
-	doErrors     map[io.Reader]error
+	doErrors     map[string]error
 	exposeErrors map[string]error
 	sourceError  error
 }
 
-func (b *TestBackend) Do(luaCode io.Reader) error {
+func (b *TestBackend) DoString(luaCode string) error {
 	return b.doErrors[luaCode]
 }
 
@@ -76,19 +76,19 @@ func convertSlice[T luaconf.Value](in []any) []T {
 func TestContext_DoShouldReturnBackendErrors(t *testing.T) {
 	t.Parallel()
 
-	luaCode := strings.NewReader("local hello = \"world\"")
+	luaCode := "local hello = \"world\""
 
 	mainReader := strings.NewReader("print(hello)")
 
 	expectedErr := errors.New("test error")
 
 	testBackend := &TestBackend{
-		doErrors: map[io.Reader]error{luaCode: expectedErr},
+		doErrors: map[string]error{luaCode: expectedErr},
 	}
 
 	c := luaconf.WithBackend(testBackend)
 
-	c.Do(luaCode)
+	c.DoString(luaCode)
 
 	err := c.Source(mainReader)
 	if err == nil {

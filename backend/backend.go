@@ -47,7 +47,7 @@ type ExposeOptions struct {
 }
 
 type luaExecutor interface {
-	Do(io.Reader) error
+	DoString(str string) error
 }
 
 type exposer interface {
