@@ -838,6 +838,14 @@ func (s MyStructWithMethods) Greet() string {
 	return baseGreet(s.Name)
 }
 
+func MethodsExposeAll(info *backend.ValueInfo, meth reflect.Method) string {
+	if !meth.IsExported() {
+		return ""
+	}
+
+	return meth.Name
+}
+
 func TestGopherBackendShouldExposeMethods(t *testing.T) {
 	t.Parallel()
 
@@ -854,7 +862,7 @@ func TestGopherBackendShouldExposeMethods(t *testing.T) {
 		got  string
 	)
 
-	errs = errors.Join(errs, back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: backend.MethodsAll}))
+	errs = errors.Join(errs, back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: MethodsExposeAll}))
 	errs = errors.Join(errs, back.Expose("result", &got, &backend.ExposeOptions{Handle: true}))
 
 	if errs != nil {
@@ -862,7 +870,7 @@ func TestGopherBackendShouldExposeMethods(t *testing.T) {
 	}
 
 	mainFileContent := `
-	result = my_struct.greet()
+	result = my_struct.Greet()
 	`
 
 	mainFile := strings.NewReader(mainFileContent)
@@ -894,12 +902,12 @@ func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
 		Name: "Luz Noceda",
 	}
 
-	err := back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: backend.MethodsAll})
+	err := back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: MethodsExposeAll})
 	if err != nil {
 		t.Fatalf("exposition errors: %v", err)
 	}
 
-	mainFile := strings.NewReader("my_struct.greet()")
+	mainFile := strings.NewReader("my_struct.Greet()")
 
 	err = back.Source(mainFile)
 	if !errors.Is(err, backend.ErrPointerMethodsNotSupported) {

@@ -33,30 +33,30 @@ func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
 	t.Helper()
 
 	if len(slice) == 0 {
-		c.ExposeSlice(path, []int{})
+		c.ExposeSlice(path, []int{}, nil)
 
 		return
 	}
 
 	switch slice[0].(type) {
 	case bool:
-		c.ExposeSlice(path, convertSlice[bool](slice))
+		c.ExposeSlice(path, convertSlice[bool](slice), nil)
 	case int:
-		c.ExposeSlice(path, convertSlice[int](slice))
+		c.ExposeSlice(path, convertSlice[int](slice), nil)
 	case int64:
-		c.ExposeSlice(path, convertSlice[int64](slice))
+		c.ExposeSlice(path, convertSlice[int64](slice), nil)
 	case int32:
-		c.ExposeSlice(path, convertSlice[int32](slice))
+		c.ExposeSlice(path, convertSlice[int32](slice), nil)
 	case int16:
-		c.ExposeSlice(path, convertSlice[int16](slice))
+		c.ExposeSlice(path, convertSlice[int16](slice), nil)
 	case int8:
-		c.ExposeSlice(path, convertSlice[int8](slice))
+		c.ExposeSlice(path, convertSlice[int8](slice), nil)
 	case float64:
-		c.ExposeSlice(path, convertSlice[float64](slice))
+		c.ExposeSlice(path, convertSlice[float64](slice), nil)
 	case float32:
-		c.ExposeSlice(path, convertSlice[float32](slice))
+		c.ExposeSlice(path, convertSlice[float32](slice), nil)
 	case string:
-		c.ExposeSlice(path, convertSlice[string](slice))
+		c.ExposeSlice(path, convertSlice[string](slice), nil)
 	default:
 		t.Fatalf("unsupported slice type: %T", slice)
 	}
@@ -119,7 +119,7 @@ func TestContext_ExposeObjShouldReturnBackendErrors(t *testing.T) {
 
 	var myObj struct{}
 
-	c.ExposeObj(path, &myObj)
+	c.ExposeObj(path, &myObj, nil)
 
 	err := c.Source(mainReader)
 	if err == nil {
@@ -144,7 +144,7 @@ func TestContext_ExposeObjShouldExpectAPointer(t *testing.T) {
 
 	var myObj struct{}
 
-	c.ExposeObj(path, myObj)
+	c.ExposeObj(path, myObj, nil)
 
 	err := c.Source(mainReader)
 	if err == nil {
@@ -180,7 +180,7 @@ func TestContext_ExposeClassShouldReturnBackendErrors(t *testing.T) {
 
 	var myObj struct{}
 
-	c.ExposeClass(path, myObj)
+	c.ExposeClass(path, myObj, nil)
 
 	err := c.Source(mainReader)
 	if err == nil {
@@ -446,13 +446,13 @@ func TestContextShouldCallMultipleMethodsWithoutError(t *testing.T) {
 	c.ExposeConst("global,first", "value")
 	c.ExposeConst("global.second", 2)
 
-	c.ExposeSlice("global.my_slice", []string{"hello", "world"})
+	c.ExposeSlice("global.my_slice", []string{"hello", "world"}, nil)
 
-	c.ExposeMap("global.map", map[string]string{"Diana": "Cavendish", "Luz": "Noceda", "Amity": "Blight"})
+	c.ExposeMap("global.map", map[string]string{"Diana": "Cavendish", "Luz": "Noceda", "Amity": "Blight"}, nil)
 
 	var myObj testObj
 
-	c.ExposeObj("global.obj", &myObj)
+	c.ExposeObj("global.obj", &myObj, nil)
 
 	err := c.Source(mainReader)
 	if err != nil {
