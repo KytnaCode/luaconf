@@ -751,3 +751,32 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 		t.Errorf("expected Recursive.StringField to be '%v', got '%v'", expected.Recursive.StringField, got.Recursive.StringField)
 	}
 }
+
+func TestGOpherBackendShouldExecuteLuaCode(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+
+	const expected = 7
+
+	err := back.DoString(fmt.Sprintf("my_value = %v", expected))
+	if err != nil {
+		t.Fatalf("could not schedule lua code: %v", err)
+	}
+
+	var got int
+
+	err = back.Expose("my_value", &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose Go value: %v", err)
+	}
+
+	err = back.Source(strings.NewReader(""))
+	if err != nil {
+		t.Fatalf("could not source lua config: %v", err)
+	}
+
+	if got != expected {
+		t.Errorf("expected value to be %v, got %v", expected, got)
+	}
+}
