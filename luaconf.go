@@ -30,6 +30,16 @@ func WithBackend(backend Backend) *Context {
 	}
 }
 
+// Close underlying backend if needed. Does nothing for backends that don't need to be closed.
+func (ctx *Context) Close() error {
+	closer, ok := ctx.backend.(io.Closer)
+	if !ok {
+		return nil
+	}
+
+	return closer.Close()
+}
+
 // TODO(docs): Improve docs.
 func (ctx *Context) DoString(luaCode string) {
 	err := ctx.backend.DoString(luaCode)
