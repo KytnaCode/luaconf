@@ -600,14 +600,19 @@ func TestGopherBackendShouldAllowSetFunctionChildren(t *testing.T) {
 func TestGopherBackendShouldExposeStructs(t *testing.T) {
 	t.Parallel()
 
+	double := func(a int) int {
+		return a * 2
+	}
+
 	type MyStruct struct {
 		StringField   string
 		IntField      int
 		WithStructTag bool `luaconf:"struct_tag"`
 		//nolint:unused // for testing porpuses.
-		unexported string
-		OmitEmpty  map[string]int `luaconf:",omitempty"`
-		OmitZero   []string       `luaconf:",omitzero"`
+		unexported    string
+		OmitEmpty     map[string]int `luaconf:",omitempty"`
+		OmitZero      []string       `luaconf:",omitzero"`
+		FunctionField func(int) int
 
 		Recursive *MyStruct `luaconf:",omitempty"`
 	}
@@ -626,6 +631,7 @@ func TestGopherBackendShouldExposeStructs(t *testing.T) {
 		WithStructTag: true,
 		OmitEmpty:     map[string]int{},
 		OmitZero:      []string{},
+		FunctionField: double,
 		Recursive: &MyStruct{
 			StringField: "hello again",
 			IntField:    57,
@@ -669,6 +675,12 @@ func TestGopherBackendShouldExposeStructs(t *testing.T) {
 	if my_struct.Recursive.IntField ~= {{.Recursive.IntField}} then
 		error("expected Recursive.IntField to be {{.Recursive.IntField}}, got " .. my_struct.Recursive.IntField)
 	end
+
+	local out = my_struct.FunctionField(2)
+
+	if out ~= 4 then
+		error("expected FunctionField to be a function that dobles its input, expected 4, got " .. out)
+	end
 	`
 
 	tmpl := template.Must(template.New("mainFile").Parse(tmplText))
@@ -693,9 +705,10 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 		StringField   string
 		WithStructTag bool `luaconf:"struct_tag"`
 		//nolint:unused // for testing porpuses.
-		unexported string
-		OmitEmpty  map[string]int `luaconf:",omitempty"`
-		OmitZero   []string       `luaconf:",omitzero"`
+		unexported    string
+		OmitEmpty     map[string]int `luaconf:",omitempty"`
+		OmitZero      []string       `luaconf:",omitzero"`
+		FunctionField func(int) int
 
 		Recursive *MyStruct `luaconf:",omitempty"`
 	}
@@ -734,6 +747,11 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	my_struct.Recursive = {
 		StringField = "{{.Recursive.StringField}}" 
 	}
+
+	-- Handles should ignore function fields.
+	my_struct.FunctionField = function (a)
+	  return a * 2
+	end
 	`
 
 	tmpl := template.Must(template.New("mainFile").Parse(tmplText))
