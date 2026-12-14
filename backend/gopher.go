@@ -166,19 +166,29 @@ func (b *GopherBackend) getVal(path Path, parent lua.LValue) (lua.LValue, error)
 func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, error) {
 	switch n := node.(type) {
 	case *ExposeTableNode:
+		var table *lua.LTable
+
 		if n.Value != nil && n.Value.Kind() == reflect.Struct {
-			return nil, fmt.Errorf("struct reflection not yet implemented: %w", ErrNotImplemented) // TODO: convert struct fields into exposed objects.
+			var err error
+
+			table, err = b.structToLua(*n.Value)
+			if err != nil {
+				return nil, err
+			}
 		}
 
-		table := b.state.NewTable()
+		if table == nil {
+			table = b.state.NewTable()
+		}
 
+		// Children may override struct fields.
 		for segment, child := range n.Children {
 			c, err := b.exposeNode(path[1:], child)
 			if err != nil {
 				return nil, err
 			}
 
-			key, err := b.keyToLua(reflect.ValueOf(segment))
+			key, err := b.goToLua(reflect.ValueOf(segment))
 			if err != nil {
 				return nil, err
 			}
@@ -264,18 +274,7 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 
 		return table, nil
 	case *ExposeValueNode:
-		switch n.Value.Kind() {
-		case reflect.Bool:
-			return lua.LBool(n.Value.Bool()), nil
-		case reflect.String:
-			return lua.LString(n.Value.String()), nil
-		default:
-			if IsNumeric(n.Value.Kind()) {
-				return lua.LNumber(n.Value.Convert(reflect.TypeFor[float64]()).Float()), nil
-			}
-
-			return nil, fmt.Errorf("value of type '%v' not supported: %w", n.Value.Kind(), ErrUnsupportedType)
-		}
+		return b.goToLua(n.Value)
 	default:
 		return nil, fmt.Errorf("unsupported type %T: %w", node, ErrUnsupportedType)
 	}
@@ -489,20 +488,26 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 	}, nil
 }
 
-func (b *GopherBackend) keyToLua(val reflect.Value) (lua.LValue, error) {
+func (b *GopherBackend) goToLua(val reflect.Value) (lua.LValue, error) {
 	switch val.Kind() {
 	case reflect.String:
 		return lua.LString(val.String()), nil
 	case reflect.Bool:
 		return lua.LBool(val.Bool()), nil
-	case reflect.Slice, reflect.Map, reflect.Struct:
-		return nil, fmt.Errorf("lua table keys are not implemented yet: %w", ErrNotImplemented)
+	case reflect.Slice:
+		return b.sliceToLua(val)
+	case reflect.Map:
+		return b.mapToLua(val)
+	case reflect.Struct:
+		return b.structToLua(val)
+	case reflect.Pointer:
+		return b.goToLua(val.Elem())
 	default:
 		if IsNumeric(val.Kind()) {
 			return lua.LNumber(val.Convert(reflect.TypeFor[float64]()).Float()), nil
 		}
 
-		return nil, fmt.Errorf("unsupported type for table key: %w", ErrUnsupportedType)
+		return nil, fmt.Errorf("unsupported Go type '%v': %w", val.Kind(), ErrUnsupportedType)
 	}
 }
 
@@ -540,4 +545,77 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 	}
 
 	return got, nil
+}
+
+// structToLua converts a Go value into a Lua Table. val MUST be of kind `reflect.Struct`.
+func (b *GopherBackend) structToLua(val reflect.Value) (*lua.LTable, error) {
+	res := b.state.NewTable()
+
+	for field, value := range val.Fields() {
+		if !field.IsExported() {
+			continue
+		}
+
+		name, omit, err := ReadTag(field)
+		if err != nil {
+			return nil, err
+		}
+
+		if omit == OmitEmpty && IsEmpty(value) {
+			continue
+		}
+
+		if omit == OmitZero && value.IsZero() {
+			continue
+		}
+
+		luaVal, err := b.goToLua(value)
+		if err != nil {
+			return nil, err
+		}
+
+		res.RawSetString(name, luaVal)
+	}
+
+	return res, nil
+}
+
+// mapToLua converts a Go map into a Lua table. val MUST be of kind `reflect.Map`.
+func (b *GopherBackend) mapToLua(val reflect.Value) (*lua.LTable, error) {
+	res := b.state.NewTable()
+
+	iter := val.MapRange()
+	for iter.Next() {
+		key, err := b.goToLua(iter.Key())
+		if err != nil {
+			return nil, err
+		}
+
+		value, err := b.goToLua(iter.Value())
+		if err != nil {
+			return nil, err
+		}
+
+		res.RawSet(key, value)
+	}
+
+	return res, nil
+}
+
+// sliceToLua converts a Go slice into a Lua table. val MUST be of kind `reflect.Slice`.
+func (b *GopherBackend) sliceToLua(val reflect.Value) (*lua.LTable, error) {
+	res := b.state.NewTable()
+
+	for i := range val.Len() {
+		value := val.Index(i)
+
+		luaVal, err := b.goToLua(value)
+		if err != nil {
+			return nil, err
+		}
+
+		res.RawSetInt(i+1, luaVal)
+	}
+
+	return res, nil
 }

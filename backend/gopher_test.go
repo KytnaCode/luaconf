@@ -569,3 +569,92 @@ func TestGopherBackendShouldAllowSetFunctionChildren(t *testing.T) {
 		t.Fatalf("expected result to be '%v' got '%v'", expectedResult, gotResult)
 	}
 }
+
+func TestGopherBackendShouldExposeStructs(t *testing.T) {
+	t.Parallel()
+
+	type MyStruct struct {
+		StringField   string
+		IntField      int
+		WithStructTag bool `luaconf:"struct_tag"`
+		//nolint:unused // for testing porpuses.
+		unexported string
+		OmitEmpty  map[string]int `luaconf:",omitempty"`
+		OmitZero   []string       `luaconf:",omitzero"`
+
+		Recursive *MyStruct `luaconf:",omitempty"`
+	}
+
+	back := backend.Gopher()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	expected := MyStruct{
+		StringField:   "hello world",
+		IntField:      42,
+		unexported:    "unexported",
+		WithStructTag: true,
+		OmitEmpty:     map[string]int{},
+		OmitZero:      []string{},
+		Recursive: &MyStruct{
+			StringField: "hello again",
+			IntField:    57,
+		},
+	}
+
+	err := back.Expose("my_struct", &expected, &backend.ExposeOptions{Handle: false})
+	if err != nil {
+		t.Fatalf("could not expose struct: %v", err)
+	}
+
+	tmplText := `
+	if my_struct.StringField ~= "{{.StringField}}" then
+	  error("expected StringField to be \"{{.StringField}}\", got " .. my_struct.StringField)
+	end
+
+	if my_struct.IntField ~= {{.IntField}} then
+	  error("expected IntField to be {{.IntField}}, got " .. my_struct.IntField)
+	end
+
+	if my_struct.struct_tag ~= {{.WithStructTag}} then
+	  error("expected struct_tag to be {{.WithStructTag}}, got " .. my_struct.struct_tag)
+	end
+
+	if my_struct.unexported ~= nil then
+	  error("expected unexported to be nil, got " .. my_struct.unexported)
+	end
+
+	if my_struct.OmitEmpty ~= nil then
+		error("expected OmitEmpty to be nil, got " .. my_struct.OmitEmpty)
+	end
+
+	if #my_struct.OmitZero ~= 0 then
+		error("expected OmitZero to be not nil but with length 0, got length " .. #my_struct.OmitZero)
+	end
+
+	if my_struct.Recursive.StringField ~= "{{.Recursive.StringField}}" then
+		error("expected Recursive.StringField to be \"{{.Recursive.StringField}}\", got " .. my_struct.Recursive.StringField)
+	end
+
+	if my_struct.Recursive.IntField ~= {{.Recursive.IntField}} then
+		error("expected Recursive.IntField to be {{.Recursive.IntField}}, got " .. my_struct.Recursive.IntField)
+	end
+	`
+
+	tmpl := template.Must(template.New("mainFile").Parse(tmplText))
+
+	var buf bytes.Buffer
+
+	err = tmpl.Execute(&buf, expected)
+	if err != nil {
+		t.Fatalf("could not execute mainFile template: %v", err)
+	}
+
+	err = back.Source(&buf)
+	if err != nil {
+		t.Fatalf("could not source lua code: %v", err)
+	}
+}
