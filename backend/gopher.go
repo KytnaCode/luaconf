@@ -9,6 +9,8 @@ import (
 	"github.com/yuin/gopher-lua"
 )
 
+var ErrLuaFunctionToGoConversion = errors.New("could not convert a Lua function into a Go one")
+
 var _ exposer = &GopherBackend{}
 var _ sourcer = &GopherBackend{}
 
@@ -382,6 +384,13 @@ func (b *GopherBackend) goToLua(val reflect.Value) (lua.LValue, error) {
 		return b.mapToLua(val)
 	case reflect.Struct:
 		return b.structToLua(val)
+	case reflect.Func:
+		luaFn, err := b.luaFuncFromGo(val)
+		if err != nil {
+			return nil, err
+		}
+
+		return b.state.NewFunction(luaFn), nil
 	case reflect.Pointer:
 		if val.IsNil() {
 			val.Set(reflect.New(val.Type().Elem()))
@@ -418,6 +427,8 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 		gotE.Set(reflect.ValueOf(string(v)))
 	case lua.LNumber:
 		gotE.Set(reflect.ValueOf(float64(v)).Convert(gotE.Type()))
+	case *lua.LFunction:
+		return reflect.Value{}, ErrLuaFunctionToGoConversion
 	case *lua.LTable:
 		switch gotE.Kind() {
 		case reflect.Struct:
@@ -446,12 +457,12 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 				}
 			}
 
-			var err error
+			var finalErr error
 
 			v.ForEach(func(l1, l2 lua.LValue) {
 				key, ok := l1.(lua.LString)
 				if !ok {
-					err = fmt.Errorf("struct has non-string keys: %w", ErrInvalidExposedType)
+					finalErr = fmt.Errorf("struct has non-string keys: %w", ErrInvalidExposedType)
 
 					return
 				}
@@ -463,10 +474,14 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 					return
 				}
 
-				var value reflect.Value
+				value, err := b.luaToValue(l2, fieldData.Field.Type)
+				if errors.Is(err, ErrLuaFunctionToGoConversion) {
+					return
+				}
 
-				value, err = b.luaToValue(l2, fieldData.Field.Type)
 				if err != nil {
+					finalErr = err
+
 					return
 				}
 
@@ -491,8 +506,8 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 
 			})
 
-			if err != nil {
-				return reflect.Value{}, err
+			if finalErr != nil {
+				return reflect.Value{}, finalErr
 			}
 		case reflect.Slice:
 			got := reflect.MakeSlice(gotE.Type(), v.Len(), v.Len())
