@@ -457,9 +457,22 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 		return fmt.Sprintf("Hello %s", name)
 	}
 
-	const name = "Atsuko Kagari"
+	type MulData struct {
+		A, B float64
+	}
 
-	expectedResult := greet(name)
+	mul := func(data *MulData) *float64 {
+		return new(data.A * data.B)
+	}
+
+	const (
+		name = "Atsuko Kagari"
+		a    = 4
+		b    = 6.7
+	)
+
+	expectedName := greet(name)
+	expectedFloat := a * b
 
 	back := backend.Gopher()
 	defer func() {
@@ -471,24 +484,38 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 
 	var errs error
 
-	var gotResult string
+	var (
+		gotName  string
+		gotFloat float64
+	)
 
 	errs = errors.Join(errs, back.Expose("greet", greet, nil))
-	errs = errors.Join(errs, back.Expose("result", &gotResult, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("mul", mul, nil))
+	errs = errors.Join(errs, back.Expose("result_name", &gotName, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("result_float", &gotFloat, &backend.ExposeOptions{Handle: true}))
 
 	if errs != nil {
 		t.Fatalf("could not expose function and/or result: %v", errs)
 	}
 
-	mainFIle := strings.NewReader(fmt.Sprintf("result = greet(\"%s\")", name))
+	mainFileContent := `
+	result_name = greet("%s")
+	result_float = mul({ A = %v, B = %v })
+	`
+
+	mainFIle := strings.NewReader(fmt.Sprintf(mainFileContent, name, a, b))
 
 	err := back.Source(mainFIle)
 	if err != nil {
 		t.Fatalf("could not source Lua code: %v", err)
 	}
 
-	if expectedResult != gotResult {
-		t.Fatalf("expected result to be '%v' got '%v'", expectedResult, gotResult)
+	if expectedName != gotName {
+		t.Errorf("expected name to be '%v' got '%v'", expectedName, gotName)
+	}
+
+	if expectedFloat != gotFloat {
+		t.Errorf("expected float to be %v, got %v", expectedFloat, gotFloat)
 	}
 }
 
