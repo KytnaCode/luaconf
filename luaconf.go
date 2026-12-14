@@ -56,6 +56,7 @@ func (ctx *Context) ExposeObj(path string, obj any) {
 
 	err := ctx.backend.Expose(path, obj, &backend.ExposeOptions{
 		AsClass: false,
+		Handle:  true,
 	})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
@@ -82,7 +83,7 @@ func (ctx *Context) ExposeClass(path string, class any) {
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeVal[T Value](path string, val *T) {
-	err := ctx.backend.Expose(path, val, nil)
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
@@ -94,7 +95,7 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeSlice[T Value](path string, val []T) {
-	err := ctx.backend.Expose(path, val, nil)
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
@@ -106,7 +107,7 @@ func (ctx *Context) ExposeSlice[T Value](path string, val []T) {
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeMap[K, V Value](path string, val map[K]V) {
-	err := ctx.backend.Expose(path, val, nil)
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
@@ -118,7 +119,7 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val map[K]V) {
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeConst(path string, val any) {
-	err := ctx.backend.Expose(path, val, nil)
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: false})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
