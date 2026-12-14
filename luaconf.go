@@ -30,6 +30,16 @@ func WithBackend(backend Backend) *Context {
 	}
 }
 
+// Close underlying backend if needed. Does nothing for backends that don't need to be closed.
+func (ctx *Context) Close() error {
+	closer, ok := ctx.backend.(io.Closer)
+	if !ok {
+		return nil
+	}
+
+	return closer.Close()
+}
+
 // Do execute Lua code from an [io.reader].
 //
 // TODO(docs): Add examples.
