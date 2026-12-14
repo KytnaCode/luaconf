@@ -6,7 +6,29 @@ import (
 	"io"
 )
 
+// Struct tag data.
+const (
+	StructTagName      = "luaconf"
+	StructTagOmitZero  = "omitzero"
+	StructTagOmitEmpty = "omitempty"
+	StructTagSeparator = ","
+)
+
+// FieldTagOmit represents if a field is flagged with omitempty or omitzero.
+type FieldTagOmit int
+
+// Omit types.
+const (
+	// Default.
+	OmitDisable FieldTagOmit = iota
+	OmitZero
+	OmitEmpty
+)
+
 var (
+	// ErrInvalidTag means luaconf struct tag is malformed.
+	ErrInvalidTag = errors.New("invalid struct tag")
+
 	// ErrInvalidState indicates a bug in this library or backend or some invariant violated by unsafe code.
 	ErrInvalidState = errors.New("backend reached an invalid impossible state cause a bug or use of unsafe code")
 
