@@ -9,7 +9,12 @@ import (
 	"github.com/yuin/gopher-lua"
 )
 
-var ErrLuaFunctionToGoConversion = errors.New("could not convert a Lua function into a Go one")
+var (
+	ErrLuaFunctionToGoConversion = errors.New("could not convert a Lua function into a Go one")
+
+	// ErrPointerMethodsNotSupported indicates a struct with a non-nil [MethodExposer] has pointer methods.
+	ErrPointerMethodsNotSupported = errors.New("pointer receiving methods in non-class tables are not supported")
+)
 
 var _ exposer = &GopherBackend{}
 var _ sourcer = &GopherBackend{}
@@ -186,10 +191,20 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 	case *ExposeTableNode:
 		var table *lua.LTable
 
+		var methExposer MethodExposer
+		if n.Options != nil {
+			methExposer = n.Options.MethodExposer
+		}
+
+		meta := ValueMetadata{
+			MethodExposer: methExposer,
+			Depth:         len(path),
+		}
+
 		if n.Value != nil && n.Value.Kind() == reflect.Struct {
 			var err error
 
-			table, err = b.structToLua(*n.Value)
+			table, err = b.structToLua(*n.Value, meta)
 			if err != nil {
 				return nil, err
 			}
@@ -199,6 +214,8 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 			table = b.state.NewTable()
 		}
 
+		meta.Depth += 1
+
 		// Children may override struct fields.
 		for segment, child := range n.Children {
 			c, err := b.exposeNode(path[1:], child)
@@ -206,7 +223,7 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 				return nil, err
 			}
 
-			key, err := b.goToLua(reflect.ValueOf(segment))
+			key, err := b.goToLua(reflect.ValueOf(segment), meta)
 			if err != nil {
 				return nil, err
 			}
@@ -216,7 +233,17 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 
 		return table, nil
 	case *ExposeFunctionNode:
-		luaFn, err := b.luaFuncFromGo(n.Value)
+		var methExposer MethodExposer
+		if n.Options != nil {
+			methExposer = n.Options.MethodExposer
+		}
+
+		meta := ValueMetadata{
+			MethodExposer: methExposer,
+			Depth:         len(path),
+		}
+
+		luaFn, err := b.luaFuncFromGo(n.Value, meta)
 		if err != nil {
 			return nil, err
 		}
@@ -292,7 +319,18 @@ func (b *GopherBackend) exposeNode(path Path, node ExposeNode) (lua.LValue, erro
 
 		return table, nil
 	case *ExposeValueNode:
-		return b.goToLua(n.Value)
+		var methExposer MethodExposer
+
+		if n.Options != nil {
+			methExposer = n.Options.MethodExposer
+		}
+
+		meta := ValueMetadata{
+			MethodExposer: methExposer,
+			Depth:         len(path),
+		}
+
+		return b.goToLua(n.Value, meta)
 	default:
 		return nil, fmt.Errorf("unsupported type %T: %w", node, ErrUnsupportedType)
 	}
@@ -317,7 +355,7 @@ func (b *GopherBackend) setHandle(handle reflect.Value, luaVal lua.LValue) error
 	return nil
 }
 
-func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) {
+func (b *GopherBackend) luaFuncFromGo(fn reflect.Value, meta ValueMetadata) (lua.LGFunction, error) {
 	if fn.Kind() != reflect.Func {
 		return nil, fmt.Errorf("expected a Go function got '%v': %w", fn.Kind(), ErrInvalidState)
 	}
@@ -359,8 +397,10 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 
 		out := fn.Call(args)
 
+		meta.Depth += 1
+
 		for _, outValue := range out {
-			luaOut, err := b.goToLua(outValue)
+			luaOut, err := b.goToLua(outValue, meta)
 			if err != nil {
 				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
 			}
@@ -372,20 +412,22 @@ func (b *GopherBackend) luaFuncFromGo(fn reflect.Value) (lua.LGFunction, error) 
 	}, nil
 }
 
-func (b *GopherBackend) goToLua(val reflect.Value) (lua.LValue, error) {
+func (b *GopherBackend) goToLua(val reflect.Value, meta ValueMetadata) (lua.LValue, error) {
+	meta.Depth += 1
+
 	switch val.Kind() {
 	case reflect.String:
 		return lua.LString(val.String()), nil
 	case reflect.Bool:
 		return lua.LBool(val.Bool()), nil
 	case reflect.Slice:
-		return b.sliceToLua(val)
+		return b.sliceToLua(val, meta)
 	case reflect.Map:
-		return b.mapToLua(val)
+		return b.mapToLua(val, meta)
 	case reflect.Struct:
-		return b.structToLua(val)
+		return b.structToLua(val, meta)
 	case reflect.Func:
-		luaFn, err := b.luaFuncFromGo(val)
+		luaFn, err := b.luaFuncFromGo(val, meta)
 		if err != nil {
 			return nil, err
 		}
@@ -395,7 +437,7 @@ func (b *GopherBackend) goToLua(val reflect.Value) (lua.LValue, error) {
 		if val.IsNil() {
 			val.Set(reflect.New(val.Type().Elem()))
 		}
-		return b.goToLua(val.Elem())
+		return b.goToLua(val.Elem(), meta)
 	default:
 		if IsNumeric(val.Kind()) {
 			return lua.LNumber(val.Convert(reflect.TypeFor[float64]()).Float()), nil
@@ -632,8 +674,10 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 }
 
 // structToLua converts a Go value into a Lua Table. val MUST be of kind `reflect.Struct`.
-func (b *GopherBackend) structToLua(val reflect.Value) (*lua.LTable, error) {
+func (b *GopherBackend) structToLua(val reflect.Value, meta ValueMetadata) (*lua.LTable, error) {
 	res := b.state.NewTable()
+
+	meta.Depth += 1
 
 	for field, value := range val.Fields() {
 		if !field.IsExported() {
@@ -653,7 +697,7 @@ func (b *GopherBackend) structToLua(val reflect.Value) (*lua.LTable, error) {
 			continue
 		}
 
-		luaVal, err := b.goToLua(value)
+		luaVal, err := b.goToLua(value, meta)
 		if err != nil {
 			return nil, err
 		}
@@ -661,21 +705,46 @@ func (b *GopherBackend) structToLua(val reflect.Value) (*lua.LTable, error) {
 		res.RawSetString(name, luaVal)
 	}
 
-	return res, nil
-}
+	methExposer := meta.MethodExposer
+	if methExposer == nil {
+		return res, nil
+	}
 
-// mapToLua converts a Go map into a Lua table. val MUST be of kind `reflect.Map`.
-func (b *GopherBackend) mapToLua(val reflect.Value) (*lua.LTable, error) {
-	res := b.state.NewTable()
+	if val.Addr().NumMethod()-val.NumMethod() != 0 {
+		return nil, fmt.Errorf("struct must not have any pointer method: %w", ErrPointerMethodsNotSupported)
+	}
 
-	iter := val.MapRange()
-	for iter.Next() {
-		key, err := b.goToLua(iter.Key())
+	for meth, fn := range val.Methods() {
+		tableKey := methExposer(&meta.ValueInfo, meth)
+		if tableKey == "" {
+			continue
+		}
+
+		luaFn, err := b.luaFuncFromGo(fn, meta)
 		if err != nil {
 			return nil, err
 		}
 
-		value, err := b.goToLua(iter.Value())
+		res.RawSetString(tableKey, b.state.NewFunction(luaFn))
+	}
+
+	return res, nil
+}
+
+// mapToLua converts a Go map into a Lua table. val MUST be of kind `reflect.Map`.
+func (b *GopherBackend) mapToLua(val reflect.Value, meta ValueMetadata) (*lua.LTable, error) {
+	res := b.state.NewTable()
+
+	meta.Depth += 1
+
+	iter := val.MapRange()
+	for iter.Next() {
+		key, err := b.goToLua(iter.Key(), meta)
+		if err != nil {
+			return nil, err
+		}
+
+		value, err := b.goToLua(iter.Value(), meta)
 		if err != nil {
 			return nil, err
 		}
@@ -687,13 +756,15 @@ func (b *GopherBackend) mapToLua(val reflect.Value) (*lua.LTable, error) {
 }
 
 // sliceToLua converts a Go slice into a Lua table. val MUST be of kind `reflect.Slice`.
-func (b *GopherBackend) sliceToLua(val reflect.Value) (*lua.LTable, error) {
+func (b *GopherBackend) sliceToLua(val reflect.Value, meta ValueMetadata) (*lua.LTable, error) {
 	res := b.state.NewTable()
+
+	meta.Depth += 1
 
 	for i := range val.Len() {
 		value := val.Index(i)
 
-		luaVal, err := b.goToLua(value)
+		luaVal, err := b.goToLua(value, meta)
 		if err != nil {
 			return nil, err
 		}

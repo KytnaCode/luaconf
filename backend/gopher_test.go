@@ -825,3 +825,84 @@ func TestGOpherBackendShouldExecuteLuaCode(t *testing.T) {
 		t.Errorf("expected value to be %v, got %v", expected, got)
 	}
 }
+
+type MyStructWithMethods struct {
+	Name string `luaconf:"name"`
+}
+
+func baseGreet(name string) string {
+	return fmt.Sprintf("Hi %v!", name)
+}
+
+func (s MyStructWithMethods) Greet() string {
+	return baseGreet(s.Name)
+}
+
+func TestGopherBackendShouldExposeMethods(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+
+	const expected = "Atsuko Kagari"
+
+	myStruct := &MyStructWithMethods{
+		Name: expected,
+	}
+
+	var (
+		errs error
+		got  string
+	)
+
+	errs = errors.Join(errs, back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: backend.MethodsAll}))
+	errs = errors.Join(errs, back.Expose("result", &got, &backend.ExposeOptions{Handle: true}))
+
+	if errs != nil {
+		t.Fatalf("exposition errors: %v", errs)
+	}
+
+	mainFileContent := `
+	result = my_struct.greet()
+	`
+
+	mainFile := strings.NewReader(mainFileContent)
+
+	err := back.Source(mainFile)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if got != baseGreet(expected) {
+		t.Errorf("expected result to be '%v', got '%v'", expected, got)
+	}
+}
+
+type MyStructWithPointerMethods struct {
+	Name string `luaconf:"name"`
+}
+
+func (s *MyStructWithPointerMethods) Greet() string {
+	return baseGreet(s.Name)
+}
+
+func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+
+	myStruct := &MyStructWithPointerMethods{
+		Name: "Luz Noceda",
+	}
+
+	err := back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: backend.MethodsAll})
+	if err != nil {
+		t.Fatalf("exposition errors: %v", err)
+	}
+
+	mainFile := strings.NewReader("my_struct.greet()")
+
+	err = back.Source(mainFile)
+	if !errors.Is(err, backend.ErrPointerMethodsNotSupported) {
+		t.Errorf("expected error to be ErrPointerMethodsNotSupported, got '%v'", err)
+	}
+}
