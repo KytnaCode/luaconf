@@ -21,6 +21,7 @@ type GopherBackend struct {
 	state      *lua.LState
 	exposeTree *ExposeTree    // Exposed Go objects.
 	handles    map[string]any // Handles are pointers exposed from Go, they should have their values updated after source lua config.
+	luaTasks   []string       // Scheduled lua code.
 }
 
 // GopherOption is an option for the [GopherBackend].
@@ -58,6 +59,7 @@ func Gopher(opts ...GopherOption) *GopherBackend {
 		state:      L,
 		exposeTree: NewExposeTree(),
 		handles:    make(map[string]any),
+		luaTasks:   make([]string, 0, 4),
 	}
 }
 
@@ -66,6 +68,12 @@ func (b *GopherBackend) Close() error {
 	if !b.state.IsClosed() {
 		b.state.Close()
 	}
+
+	return nil
+}
+
+func (b *GopherBackend) DoString(luaCode string) error {
+	b.luaTasks = append(b.luaTasks, luaCode)
 
 	return nil
 }
@@ -106,7 +114,15 @@ func (b *GopherBackend) Source(mainFile io.Reader) error {
 	}
 
 	if errs != nil {
-		return errs
+		return fmt.Errorf("errors while exposing Go code: %w", errs)
+	}
+
+	for _, task := range b.luaTasks {
+		errs = errors.Join(errs, b.state.DoString(task))
+	}
+
+	if errs != nil {
+		return fmt.Errorf("errors executed scheduled lua code: %w", errs)
 	}
 
 	fileContent, err := io.ReadAll(mainFile)
