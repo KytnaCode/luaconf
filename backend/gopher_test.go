@@ -129,6 +129,327 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	}
 }
 
+func TestGopherBackendShouldExposeSlices(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
+
+	type Values struct {
+		MyIntSlice            []int
+		MyInt64Slice          []int64
+		MyInt32Slice          []int32
+		MyInt16Slice          []int16
+		MyInt8Slice           []int8
+		MyUintSlice           []uint
+		MyUInt64Slice         []uint64
+		MyUInt32Slice         []uint32
+		MyUInt16Slice         []uint16
+		MyUint8Slice          []uint8
+		MyFloat64Slice        []float64
+		MyFloat32Slice        []float32
+		MyStringSlice         []string
+		MyBoolSlice           []bool
+		MyIntSlicePointer     []*int
+		MyInt64SlicePointer   []*int64
+		MyInt32SlicePointer   []*int32
+		MyInt16SlicePointer   []*int16
+		MyInt8SlicePointer    []*int8
+		MyUintSlicePointer    []*uint
+		MyUInt64SlicePointer  []*uint64
+		MyUInt32SlicePointer  []*uint32
+		MyUInt16SlicePointer  []*uint16
+		MyUint8SlicePointer   []*uint8
+		MyFloat64SlicePointer []*float64
+		MyFloat32SlicePointer []*float32
+		MyStringSlicePointer  []*string
+		MyBoolSlicePointer    []*bool
+	}
+
+	tmplText := `
+	my_int_slice={ {{range $i, $v := .MyIntSlice}}{{$v}},{{end}} }
+	my_int64_slice={ {{range $i, $v := .MyInt64Slice}}{{$v}},{{end}} }
+	my_int32_slice={ {{range $i, $v := .MyInt32Slice}}{{$v}},{{end}} }
+	my_int16_slice={ {{range $i, $v := .MyInt16Slice}}{{$v}},{{end}} }
+	my_int8_slice={ {{range $i, $v := .MyInt8Slice}}{{$v}},{{end}} }
+	my_uint_slice={ {{range $i, $v := .MyUintSlice}}{{$v}},{{end}} }
+	my_uint64_slice={ {{range $i, $v := .MyUInt64Slice}}{{$v}},{{end}} }
+	my_uint32_slice={ {{range $i, $v := .MyUInt32Slice}}{{$v}},{{end}} }
+	my_uint16_slice={ {{range $i, $v := .MyUInt16Slice}}{{$v}},{{end}} }
+	my_uint8_slice={ {{range $i, $v := .MyUint8Slice}}{{$v}},{{end}} }
+	my_float64_slice={ {{range $i, $v := .MyFloat64Slice}}{{$v}},{{end}} }
+	my_float32_slice={ {{range $i, $v := .MyFloat32Slice}}{{$v}},{{end}} }
+	my_string_slice={ {{range $i, $v := .MyStringSlice}}"{{$v}}",{{end}} }
+	my_bool_slice={ {{range $i, $v := .MyBoolSlice}}{{$v}},{{end}} }
+	my_int_slice_pointer={ {{range $i, $v := .MyIntSlicePointer}}{{$v}},{{end}} }
+	my_int64_slice_pointer={ {{range $i, $v := .MyInt64SlicePointer}}{{$v}},{{end}} }
+	my_int32_slice_pointer={ {{range $i, $v := .MyInt32SlicePointer}}{{$v}},{{end}} }
+	my_int16_slice_pointer={ {{range $i, $v := .MyInt16SlicePointer}}{{$v}},{{end}} }
+	my_int8_slice_pointer={ {{range $i, $v := .MyInt8SlicePointer}}{{$v}},{{end}} }
+	my_uint_slice_pointer={ {{range $i, $v := .MyUintSlicePointer}}{{$v}},{{end}} }
+	my_uint64_slice_pointer={ {{range $i, $v := .MyUInt64SlicePointer}}{{$v}},{{end}} }
+	my_uint32_slice_pointer={ {{range $i, $v := .MyUInt32SlicePointer}}{{$v}},{{end}} }
+	my_uint16_slice_pointer={ {{range $i, $v := .MyUInt16SlicePointer}}{{$v}},{{end}} }
+	my_uint8_slice_pointer={ {{range $i, $v := .MyUint8SlicePointer}}{{$v}},{{end}} }
+	my_float64_slice_pointer={ {{range $i, $v := .MyFloat64SlicePointer}}{{$v}},{{end}} }
+	my_float32_slice_pointer={ {{range $i, $v := .MyFloat32SlicePointer}}{{$v}},{{end}} }
+	my_string_slice_pointer={ {{range $i, $v := .MyStringSlicePointer}}"{{$v}}",{{end}} }
+	my_bool_slice_pointer={ {{range $i, $v := .MyBoolSlicePointer}}{{$v}},{{end}} }
+	`
+
+	tmpl := template.Must(template.New("lua-test").Parse(tmplText))
+
+	expectedValues := Values{
+		MyIntSlice:            []int{42, 57},
+		MyInt64Slice:          []int64{1, 2, 3, 4, 5},
+		MyInt32Slice:          []int32{1, 1, 2, 3, 5, 8, 13},
+		MyInt16Slice:          []int16{0b1, 0b10, 0b100, 0b1000},
+		MyInt8Slice:           []int8{64, 32, 16, 8, 4, 2, 1},
+		MyUintSlice:           []uint{99999, 9999, 999, 99, 9},
+		MyUInt64Slice:         []uint64{123456789, 12345678, 1234567, 123456, 12345, 1234, 123, 12, 1},
+		MyUInt32Slice:         []uint32{1, 2, 4, 8, 16, 32},
+		MyUInt16Slice:         []uint16{1, 2, 4, 8, 16},
+		MyUint8Slice:          []uint8{128, 32, 16, 8, 4, 2, 1},
+		MyFloat64Slice:        []float64{3., 0.1, 0.04, 0.001, 0.0005, 0.00009},
+		MyFloat32Slice:        []float32{2., 0.7, 0.01, 0.007},
+		MyStringSlice:         []string{"No", "me", "subestimes", "guardian", "Wrath", ", yo", "soy", "Luz", "la", "humana", "guerrera", "de", "la", "Paz"},
+		MyBoolSlice:           []bool{true, false, true, false},
+		MyIntSlicePointer:     []*int{new(42), new(57)},
+		MyInt64SlicePointer:   []*int64{new(int64(1)), new(int64(2)), new(int64(3)), new(int64(4)), new(int64(5))},
+		MyInt32SlicePointer:   []*int32{new(int32(1)), new(int32(1)), new(int32(2)), new(int32(3)), new(int32(5)), new(int32(8)), new(int32(13))},
+		MyInt16SlicePointer:   []*int16{new(int16(0b1)), new(int16(0b10)), new(int16(0b100)), new(int16(0b1000))},
+		MyInt8SlicePointer:    []*int8{new(int8(64)), new(int8(32)), new(int8(16)), new(int8(8)), new(int8(4)), new(int8(2)), new(int8(1))},
+		MyUintSlicePointer:    []*uint{new(uint(99999)), new(uint(9999)), new(uint(999)), new(uint(99)), new(uint(9))},
+		MyUInt64SlicePointer:  []*uint64{new(uint64(123456789)), new(uint64(12345678)), new(uint64(1234567)), new(uint64(123456)), new(uint64(12345)), new(uint64(1234)), new(uint64(123)), new(uint64(12)), new(uint64(1))},
+		MyUInt32SlicePointer:  []*uint32{new(uint32(1)), new(uint32(2)), new(uint32(4)), new(uint32(8)), new(uint32(16)), new(uint32(32))},
+		MyUInt16SlicePointer:  []*uint16{new(uint16(1)), new(uint16(2)), new(uint16(4)), new(uint16(8)), new(uint16(16))},
+		MyUint8SlicePointer:   []*uint8{new(uint8(128)), new(uint8(32)), new(uint8(16)), new(uint8(8)), new(uint8(4)), new(uint8(2)), new(uint8(1))},
+		MyFloat64SlicePointer: []*float64{new(float64(3.)), new(float64(0.1)), new(float64(0.04)), new(float64(0.001)), new(float64(0.0005)), new(float64(0.00009))},
+		MyFloat32SlicePointer: []*float32{new(float32(2.)), new(float32(0.7)), new(float32(0.01)), new(float32(0.007))},
+		MyStringSlicePointer:  []*string{new("No"), new("me"), new("subestimes"), new("guardian"), new("Wrath"), new(", yo"), new("soy"), new("Luz"), new("la"), new("humana"), new("guerrera"), new("de"), new("la"), new("Paz")},
+		MyBoolSlicePointer:    []*bool{new(true), new(false), new(true), new(false)},
+	}
+
+	var buf bytes.Buffer
+
+	err := tmpl.Execute(&buf, expectedValues)
+	if err != nil {
+		t.Fatalf("could not build main lua filePointer: %v", err)
+	}
+
+	var gotValues Values
+
+	var errs error
+
+	errs = errors.Join(errs, back.Expose("my_int_slice", &gotValues.MyIntSlice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int64_slice", &gotValues.MyInt64Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int32_slice", &gotValues.MyInt32Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int16_slice", &gotValues.MyInt16Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int8_slice", &gotValues.MyInt8Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint_slice", &gotValues.MyUintSlice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint64_slice", &gotValues.MyUInt64Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint32_slice", &gotValues.MyUInt32Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint16_slice", &gotValues.MyUInt16Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint8_slice", &gotValues.MyUint8Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float64_slice", &gotValues.MyFloat64Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float32_slice", &gotValues.MyFloat32Slice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_string_slice", &gotValues.MyStringSlice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_bool_slice", &gotValues.MyBoolSlice, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int_slice_pointer", &gotValues.MyIntSlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int64_slice_pointer", &gotValues.MyInt64SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int32_slice_pointer", &gotValues.MyInt32SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int16_slice_pointer", &gotValues.MyInt16SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int8_slice_pointer", &gotValues.MyInt8SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint_slice_pointer", &gotValues.MyUintSlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint64_slice_pointer", &gotValues.MyUInt64SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint32_slice_pointer", &gotValues.MyUInt32SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint16_slice_pointer", &gotValues.MyUInt16SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint8_slice_pointer", &gotValues.MyUint8SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float64_slice_pointer", &gotValues.MyFloat64SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float32_slice_pointer", &gotValues.MyFloat32SlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_string_slice_pointer", &gotValues.MyStringSlicePointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_bool_slice_pointer", &gotValues.MyBoolSlicePointer, &backend.ExposeOptions{Handle: true}))
+
+	if errs != nil {
+		t.Fatalf("could not expose values: %v", errs)
+	}
+
+	err = back.Source(&buf)
+	if err != nil {
+		t.Fatalf("could not source lua code: %v", err)
+	}
+
+	if !reflect.DeepEqual(expectedValues, gotValues) {
+		t.Log("Sourced values don't match expected ones")
+		t.Fatalf("Expected:\n%v\n-----\nGot:\n%v", marshal(t, expectedValues), marshal(t, gotValues))
+	}
+}
+
+func TestGopherBackendShouldExposeMaps(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
+
+	type Values struct {
+		MyIntMap            map[string]int
+		MyInt64Map          map[int]int64
+		MyInt32Map          map[uint16]int32
+		MyInt16Map          map[bool]int16
+		MyInt8Map           map[bool]int8
+		MyUintMap           map[int8]uint
+		MyUInt64Map         map[uint32]uint64
+		MyUInt32Map         map[uint8]uint32
+		MyUInt16Map         map[bool]uint16
+		MyUint8Map          map[string]uint8
+		MyFloat64Map        map[int]float64
+		MyFloat32Map        map[uint32]float32
+		MyStringMap         map[int]string
+		MyBoolMap           map[bool]bool
+		MyIntMapPointer     map[int16]*int
+		MyInt64MapPointer   map[string]*int64
+		MyInt32MapPointer   map[bool]*int32
+		MyInt16MapPointer   map[uint8]*int16
+		MyInt8MapPointer    map[uint16]*int8
+		MyUintMapPointer    map[uint32]*uint
+		MyUInt64MapPointer  map[uint64]*uint64
+		MyUInt32MapPointer  map[int8]*uint32
+		MyUInt16MapPointer  map[int16]*uint16
+		MyUint8MapPointer   map[int32]*uint8
+		MyFloat64MapPointer map[int64]*float64
+		MyFloat32MapPointer map[int32]*float32
+		MyStringMapPointer  map[uint32]*string
+		MyBoolMapPointer    map[uint64]*bool
+	}
+
+	tmplText := `
+	my_int_map={ {{range $k, $v := .MyIntMap}}["{{$k}}"] = {{$v}},{{end}} }
+	my_int64_map={ {{range $k, $v := .MyInt64Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_int32_map={ {{range $k, $v := .MyInt32Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_int16_map={ {{range $k, $v := .MyInt16Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_int8_map={ {{range $k, $v := .MyInt8Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint_map={ {{range $k, $v := .MyUintMap}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint64_map={ {{range $k, $v := .MyUInt64Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint32_map={ {{range $k, $v := .MyUInt32Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint16_map={ {{range $k, $v := .MyUInt16Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint8_map={ {{range $k, $v := .MyUint8Map}}["{{$k}}"] = {{$v}},{{end}} }
+	my_float64_map={ {{range $k, $v := .MyFloat64Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_float32_map={ {{range $k, $v := .MyFloat32Map}}[{{$k}}] = {{$v}},{{end}} }
+	my_string_map={ {{range $k, $v := .MyStringMap}}[{{$k}}] = "{{$v}}",{{end}} }
+	my_bool_map={ {{range $k, $v := .MyBoolMap}}[{{$k}}] = {{$v}},{{end}} }
+	my_int_map_pointer={ {{range $k, $v := .MyIntMapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_int64_map_pointer={ {{range $k, $v := .MyInt64MapPointer}}["{{$k}}"] = {{$v}},{{end}} }
+	my_int32_map_pointer={ {{range $k, $v := .MyInt32MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_int16_map_pointer={ {{range $k, $v := .MyInt16MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_int8_map_pointer={ {{range $k, $v := .MyInt8MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint_map_pointer={ {{range $k, $v := .MyUintMapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint64_map_pointer={ {{range $k, $v := .MyUInt64MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint32_map_pointer={ {{range $k, $v := .MyUInt32MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint16_map_pointer={ {{range $k, $v := .MyUInt16MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_uint8_map_pointer={ {{range $k, $v := .MyUint8MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_float64_map_pointer={ {{range $k, $v := .MyFloat64MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_float32_map_pointer={ {{range $k, $v := .MyFloat32MapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	my_string_map_pointer={ {{range $k, $v := .MyStringMapPointer}}[{{$k}}] = "{{$v}}",{{end}} }
+	my_bool_map_pointer={ {{range $k, $v := .MyBoolMapPointer}}[{{$k}}] = {{$v}},{{end}} }
+	`
+
+	tmpl := template.Must(template.New("lua-test").Parse(tmplText))
+
+	expectedValues := Values{
+		MyIntMap:            map[string]int{"a": 42, "b": 57},
+		MyInt64Map:          map[int]int64{1: 1, 2: 2, 3: 3, 4: 4, 5: 5},
+		MyInt32Map:          map[uint16]int32{1: 1, 2: 1, 4: 2, 8: 3, 16: 5, 32: 8, 64: 13},
+		MyInt16Map:          map[bool]int16{true: 0b1, false: 0b10},
+		MyInt8Map:           map[bool]int8{false: 64, true: 32},
+		MyUintMap:           map[int8]uint{4: 99999, 2: 9999, 3: 999, 1: 99, 5: 9},
+		MyUInt64Map:         map[uint32]uint64{6: 123456789, 2: 12345678, 12: 1234567, 19: 123456, 1: 12345, 99: 1234, 123: 123, 4: 12, 3: 1},
+		MyUInt32Map:         map[uint8]uint32{32: 1, 16: 2, 8: 4, 4: 8, 2: 16, 1: 32},
+		MyUInt16Map:         map[bool]uint16{true: 1, false: 2},
+		MyUint8Map:          map[string]uint8{"a": 128, "b": 32, "c": 16, "d": 8, "e": 4, "f": 2, "g": 1},
+		MyFloat64Map:        map[int]float64{1: 3., 10: 0.1, 100: 0.04, 1000: 0.001, 10000: 0.0005, 100000: 0.00009},
+		MyFloat32Map:        map[uint32]float32{uint32(1): 2., uint32(10): 0.7, uint32(100): 0.01, uint32(1000): 0.007},
+		MyStringMap:         map[int]string{1: "Ma-", 2: "-te-", 3: "-nme", 4: "por", 5: "fa-", 6: "-vor"},
+		MyBoolMap:           map[bool]bool{false: true, true: false},
+		MyIntMapPointer:     map[int16]*int{57: new(42), 42: new(57)},
+		MyInt64MapPointer:   map[string]*int64{"i": new(int64(1)), "m": new(int64(2)), "g": new(int64(3)), "a": new(int64(4)), "y": new(int64(5))},
+		MyInt32MapPointer:   map[bool]*int32{true: new(int32(1)), false: new(int32(1))},
+		MyInt16MapPointer:   map[uint8]*int16{uint8(123): new(int16(0b1)), uint8(132): new(int16(0b10)), uint8(111): new(int16(0b100)), uint8(127): new(int16(0b1000))},
+		MyInt8MapPointer:    map[uint16]*int8{1: new(int8(64)), 2: new(int8(32)), 4: new(int8(16)), 8: new(int8(8))},
+		MyUintMapPointer:    map[uint32]*uint{10000: new(uint(99999)), 1000: new(uint(9999)), 100: new(uint(999)), 10: new(uint(99))},
+		MyUInt64MapPointer:  map[uint64]*uint64{'p': new(uint64(123456789)), 'a': new(uint64(12345678)), 'i': new(uint64(1234567)), 'n': new(uint64(123456))},
+		MyUInt32MapPointer:  map[int8]*uint32{1: new(uint32(1)), 2: new(uint32(2)), 3: new(uint32(4)), 4: new(uint32(8)), 5: new(uint32(16))},
+		MyUInt16MapPointer:  map[int16]*uint16{16: new(uint16(1)), 8: new(uint16(2)), 4: new(uint16(4)), 2: new(uint16(8)), 1: new(uint16(16))},
+		MyUint8MapPointer:   map[int32]*uint8{4: new(uint8(128)), 8: new(uint8(32)), 16: new(uint8(16)), 32: new(uint8(8)), 64: new(uint8(4))},
+		MyFloat64MapPointer: map[int64]*float64{1: new(float64(3.)), 10: new(float64(0.1)), 100: new(float64(0.04)), 1000: new(float64(0.001))},
+		MyFloat32MapPointer: map[int32]*float32{int32(1): new(float32(2.)), int32(2): new(float32(0.7))},
+		MyStringMapPointer:  map[uint32]*string{uint32(1): new("Ma-"), uint32(2): new("-te-"), uint32(3): new("-nme")},
+		MyBoolMapPointer:    map[uint64]*bool{uint64(3): new(true), uint64(9): new(false), uint64(27): new(true), uint64(81): new(false)},
+	}
+	var buf bytes.Buffer
+
+	err := tmpl.Execute(&buf, expectedValues)
+	if err != nil {
+		t.Fatalf("could not build main lua filePointer: %v", err)
+	}
+
+	var gotValues Values
+
+	var errs error
+
+	errs = errors.Join(errs, back.Expose("my_int_map", &gotValues.MyIntMap, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int64_map", &gotValues.MyInt64Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int32_map", &gotValues.MyInt32Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int16_map", &gotValues.MyInt16Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int8_map", &gotValues.MyInt8Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint_map", &gotValues.MyUintMap, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint64_map", &gotValues.MyUInt64Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint32_map", &gotValues.MyUInt32Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint16_map", &gotValues.MyUInt16Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint8_map", &gotValues.MyUint8Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float64_map", &gotValues.MyFloat64Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float32_map", &gotValues.MyFloat32Map, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_string_map", &gotValues.MyStringMap, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_bool_map", &gotValues.MyBoolMap, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int_map_pointer", &gotValues.MyIntMapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int64_map_pointer", &gotValues.MyInt64MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int32_map_pointer", &gotValues.MyInt32MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int16_map_pointer", &gotValues.MyInt16MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_int8_map_pointer", &gotValues.MyInt8MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint_map_pointer", &gotValues.MyUintMapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint64_map_pointer", &gotValues.MyUInt64MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint32_map_pointer", &gotValues.MyUInt32MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint16_map_pointer", &gotValues.MyUInt16MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_uint8_map_pointer", &gotValues.MyUint8MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float64_map_pointer", &gotValues.MyFloat64MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_float32_map_pointer", &gotValues.MyFloat32MapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_string_map_pointer", &gotValues.MyStringMapPointer, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("my_bool_map_pointer", &gotValues.MyBoolMapPointer, &backend.ExposeOptions{Handle: true}))
+
+	if errs != nil {
+		t.Fatalf("could not expose values: %v", errs)
+	}
+
+	err = back.Source(&buf)
+	if err != nil {
+		t.Fatalf("could not source lua code: %v", err)
+	}
+
+	if !reflect.DeepEqual(expectedValues.MyStringMapPointer, gotValues.MyStringMapPointer) {
+		t.Log("Sourced values don't match expected ones")
+		t.Fatalf("Expected:\n%+v\n-----\nGot:\n%+v", expectedValues.MyStringMapPointer, gotValues.MyStringMapPointer)
+	}
+}
+
 func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	t.Parallel()
 
