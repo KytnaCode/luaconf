@@ -3,32 +3,13 @@ package luaconf
 import (
 	"io"
 	"reflect"
-	"strings"
-	"unicode"
 
 	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/internal/caseconv"
 )
 
 // Backend is used to execute Lua code and expose data from Go.
 type Backend = backend.Backend
-
-func snake_case(str string) string {
-	str = strings.TrimSpace(str)
-
-	var builder strings.Builder
-
-	for i, c := range str[:len(str)-1] {
-		builder.WriteRune(unicode.ToLower(c))
-
-		if unicode.IsUpper(rune(str[i+1])) {
-			builder.WriteRune('_')
-		}
-	}
-
-	builder.WriteByte(str[len(str)-1])
-
-	return builder.String()
-}
 
 // MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and the name they will
 // have.
@@ -58,7 +39,7 @@ func Methods(names ...string) MethodExposer {
 		_, ok := nameMap[meth.Name]
 
 		if ok {
-			return snake_case(meth.Name)
+			return caseconv.Snake(meth.Name)
 		}
 
 		return ""
@@ -83,7 +64,7 @@ func MethodsSkip(names ...string) MethodExposer {
 		_, ok := nameMap[meth.Name]
 
 		if !ok {
-			return snake_case(meth.Name)
+			return caseconv.Snake(meth.Name)
 		}
 
 		return ""
@@ -93,7 +74,7 @@ func MethodsSkip(names ...string) MethodExposer {
 // MethodsAll exposes all exported methods with their names converted to snake case.
 func MethodsAll(info *backend.ValueInfo, meth reflect.Method) string {
 	if meth.IsExported() {
-		return snake_case(meth.Name)
+		return caseconv.Snake(meth.Name)
 	}
 
 	return ""
@@ -103,7 +84,7 @@ func MethodsAll(info *backend.ValueInfo, meth reflect.Method) string {
 //
 // Not recommended.
 func MethodAllEvenUnexportedInternalMethods(info *backend.ValueInfo, meth reflect.Method) string {
-	return snake_case(meth.Name)
+	return caseconv.Snake(meth.Name)
 }
 
 // Value represents a primitive non-slice and non-map value.
