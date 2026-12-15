@@ -487,6 +487,12 @@ func (b *GopherBackend) goToLua(val reflect.Value, meta ValueMetadata) (lua.LVal
 		}
 
 		return b.state.NewFunction(luaFn), nil
+	case reflect.Interface:
+		if val.IsNil() {
+			return lua.LNil, nil
+		}
+
+		return b.goToLua(val.Elem(), meta)
 	case reflect.Pointer:
 		if val.IsNil() {
 			val.Set(reflect.New(val.Type().Elem()))
@@ -696,14 +702,23 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 			}
 
 			gotE.Set(got)
-		case reflect.Map:
-			got := reflect.MakeMapWithSize(gotE.Type(), v.Len())
+		case reflect.Map, reflect.Interface:
+			var mapType reflect.Type
+			if gotE.Kind() == reflect.Map {
+				mapType = gotE.Type()
+			} else {
+				mapType = reflect.TypeFor[map[any]any]()
+			}
+
+			got := reflect.MakeMapWithSize(mapType, v.Len())
 
 			var err error
 
+			keyType := mapType.Key()
+
 			v.ForEach(func(l1, l2 lua.LValue) {
 				// Create an addressable key type, final key will be key.Elem().
-				key := reflect.New(gotE.Type().Key())
+				key := reflect.New(keyType)
 
 				// keyE will be the inner primitive value. Deference once as `reflect.New` gave us a new pointer.
 				keyE := key.Elem()
@@ -717,16 +732,18 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 				var gotKey reflect.Value
 
 				// luaToValue returns the inner primitive value.
-				gotKey, err = b.luaToValue(l1, gotE.Type().Key())
+				gotKey, err = b.luaToValue(l1, keyType)
 				if err != nil {
 					return
 				}
+
+				fmt.Println(gotKey)
 
 				// Set inner value.
 				keyE.Set(gotKey)
 
 				// Create an addressable map element. Final element will be `elem.Elem()`.
-				elem := reflect.New(gotE.Type().Elem())
+				elem := reflect.New(mapType.Elem())
 
 				// elemE will be the inner primitive value. `reflect.New` gave us a new pointer, deference it.
 				elemE := elem.Elem()
@@ -739,7 +756,7 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 
 				var elemValue reflect.Value
 
-				elemValue, err = b.luaToValue(l2, gotE.Type().Elem())
+				elemValue, err = b.luaToValue(l2, mapType.Elem())
 				if err != nil {
 					return
 				}
@@ -747,10 +764,16 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 				// Set inner value.
 				elemE.Set(elemValue)
 
+				finalKey := key
+
+				if IsHashable(finalKey.Elem()) {
+					finalKey = finalKey.Elem()
+				}
+
 				// Set map element, note key and elem are pointers to final values, we're using `key.Elem` and `elem.Elem` instead of `keyE` and `elemE`
 				// as `keyE` and `elemE` deference pointers recursively to get a primitive value, `key.Elem` and `elem.Elem` preserve pointer keys and
 				// values.
-				got.SetMapIndex(key.Elem(), elem.Elem())
+				got.SetMapIndex(finalKey, elem.Elem())
 			})
 			if err != nil {
 				return reflect.Value{}, err
