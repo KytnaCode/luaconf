@@ -68,6 +68,26 @@ func IsEmpty(val reflect.Value) bool {
 	return false
 }
 
+// IsHashable returns true if val is hashable by a map, that is, can be used as a map key.
+func IsHashable(val reflect.Value) bool {
+	switch val.Kind() {
+	case reflect.Slice, reflect.Array, reflect.Map, reflect.Func:
+		return false
+	case reflect.Interface:
+		return IsHashable(val.Elem())
+	case reflect.Struct:
+		for _, value := range val.Fields() {
+			if !IsHashable(value) {
+				return false
+			}
+		}
+
+		return true
+	default:
+		return true
+	}
+}
+
 // FormatFieldName creates a string suitable for debugging of the form `ParentType.FieldName`. Expected parent to be a named struct.
 func FormatFieldName(parent reflect.Value, field reflect.StructField) string {
 	return fmt.Sprintf("%v.%v", parent.Type().Name(), field.Name)
