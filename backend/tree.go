@@ -6,13 +6,14 @@ import (
 	"reflect"
 )
 
-// exposeNodeKind allows distinguishing between distinct [ExposeNode]'s. It is private to forbid be implemented by external packages.
-type exposeNodeKind uint
+// ExposeNodeKind allows distinguishing between distinct [ExposeNode]'s. It MUST NOT be implemented by external
+// packages.
+type ExposeNodeKind uint
 
 // Expose node kinds.
 const (
 	// KindRoot is the kind of [ExposeTree].
-	KindRoot exposeNodeKind = iota
+	KindRoot ExposeNodeKind = iota
 	KindTable
 	KindValue
 	KindFunction
@@ -25,7 +26,7 @@ var (
 	// ErrNodeChildrenCannotBeSet is returned when trying to set a child value to a type that not allows children.
 	ErrNodeChildrenCannotBeSet = errors.New("children not supported")
 
-	// ErrNodeChildrenCannotBeSet is returned when trying to get a child value from a type that not allows children.
+	// ErrNodeChildrenCannotBeGet is returned when trying to get a child value from a type that not allows children.
 	ErrNodeChildrenCannotBeGet = errors.New("node cannot have children")
 
 	// ErrNoRootNode is returned when trying to assign a value to root node.
@@ -56,14 +57,14 @@ func NewExposeTree() *ExposeTree {
 }
 
 // Kind returns [KindRoot]. Implements [ExposeNode].
-func (t *ExposeTree) Kind() exposeNodeKind {
+func (t *ExposeTree) Kind() ExposeNodeKind {
 	return KindRoot
 }
 
 // SetPath exposes the given Go value at the given path.
 //
-// It returns [ErrNoRootNode] if called with an empty [Path]. Resolves pointer types to its pointing type (even with multiple levels
-// of indirection).
+// It returns [ErrNoRootNode] if called with an empty [Path]. Resolves pointer types to its pointing type (even with
+// multiple levels of indirection).
 //
 // Implements [ExposeNode].
 func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *ExposeOptions) error {
@@ -92,7 +93,8 @@ func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *ExposeOptions
 	return t.Nodes[path[0]].SetPath(path[1:], value, opts)
 }
 
-// NodeGetPath returns a node descendant at the given path. It returns itself for an empty [Path]. ExposeNode MUST NOT be nil.
+// NodeGetPath returns a node descendant at the given path. It returns itself for an empty [Path]. ExposeNode
+// MUST NOT be nil.
 //
 // Returns [ErrNodeNotFound] if node not exists, [ErrNodeChildrenCannotBeGet] if trying to index a value node.
 func NodeGetPath(node ExposeNode, path Path) (ExposeNode, error) {
@@ -129,11 +131,11 @@ func NodeGetPath(node ExposeNode, path Path) (ExposeNode, error) {
 	}
 }
 
-// ExposeNode is a node of [ExposeTree] (or it itself), represents a value, table or function exposed from Go. Cannot be implemented by external
-// packages.
+// ExposeNode is a node of [ExposeTree] (or it itself), represents a value, table or function exposed from Go. MUST NOT
+// be implemented by external packages.
 type ExposeNode interface {
 	// Kind returns node kind.
-	Kind() exposeNodeKind
+	Kind() ExposeNodeKind
 
 	// SetPath sets a value at the given [Path]. Set itself value on called with an empty path.
 	SetPath(path Path, val reflect.Value, opts *ExposeOptions) error
@@ -141,8 +143,9 @@ type ExposeNode interface {
 
 // ExposeTableNode is a [ExposeNode] representing a table. Should be created with [NewTableNode].
 //
-// It don't force a way to allow merging or forbidding create a Lua table both from a struct or by specifying its children manually, for a direct
-// assign it will be in the Value field, for children they will be in Children field, both can be set.
+// It don't force a way to allow merging or forbidding create a Lua table both from a struct or by specifying its
+// children manually, for a direct assign it will be in the Value field, for children they will be in Children field,
+// both can be set.
 type ExposeTableNode struct {
 	// Value may contain a Go struct representing the table.
 	Value *reflect.Value
@@ -222,14 +225,14 @@ func NewMapNode(val reflect.Value) (*ExposeTableNode, error) {
 }
 
 // Kind returns [KindTable]. Implements [ExposeNode].
-func (n *ExposeTableNode) Kind() exposeNodeKind {
+func (n *ExposeTableNode) Kind() ExposeNodeKind {
 	return KindTable
 }
 
 // SetPath sets a value at the given path, if used with an empty path, table itself value will be set.
 //
-// If trying to assign table value to a non-struct value it will return [ErrInvalidValue]. Resolves pointer types to its pointing type
-// (even with multiple levels of indirection).
+// If trying to assign table value to a non-struct value it will return [ErrInvalidValue]. Resolves pointer types
+// to its pointing type (even with multiple levels of indirection).
 //
 // Implements [ExposeNode].
 func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
@@ -301,11 +304,12 @@ type ExposeValueNode struct {
 }
 
 // Kind returns [KindValue].
-func (n *ExposeValueNode) Kind() exposeNodeKind {
+func (n *ExposeValueNode) Kind() ExposeNodeKind {
 	return KindValue
 }
 
-// SetPath should be called with an empty path for set itself value, when trying to set a child path it will return [ErrNodeChildrenCannotBeGet].
+// SetPath should be called with an empty path for set itself value, when trying to set a child path it will return
+// [ErrNodeChildrenCannotBeGet].
 //
 // Resolves pointers with any levels of indirection.
 //
@@ -329,8 +333,8 @@ func (n *ExposeValueNode) SetPath(path Path, val reflect.Value, opts *ExposeOpti
 //
 // Implements [ExposeNode].
 type ExposeFunctionNode struct {
-	// Children contain children values, its responsibility of backend to decide if support function children items (converting them into a table with __call metamethod) or forbid them. May be
-	// empty but never nil.
+	// Children contain children values, its responsibility of backend to decide if support function children items
+	// (converting them into a table with __call metamethod) or forbid them. May be empty but never nil.
 	Children map[any]ExposeNode
 
 	// Value contains function value.
@@ -340,21 +344,24 @@ type ExposeFunctionNode struct {
 	Options *ExposeOptions
 }
 
-// NewFunctionNode creates a new [ExposeFunctionNode]. This should be used as the safe way to create a [ExposeFunctionNode].
+// NewFunctionNode creates a new [ExposeFunctionNode]. This should be used as the safe way to create a
+// [ExposeFunctionNode].
 func NewFunctionNode() *ExposeFunctionNode {
 	return &ExposeFunctionNode{
 		Children: make(map[any]ExposeNode),
 	}
 }
 
-// Returns [KindFunction]. Implements [ExposeNode].
-func (n *ExposeFunctionNode) Kind() exposeNodeKind {
+// Kind returns [KindFunction]. Implements [ExposeNode].
+func (n *ExposeFunctionNode) Kind() ExposeNodeKind {
 	return KindFunction
 }
 
-// SetPath sets a value at the given path. If called with an empty path the value must be of function kind, it returns [ErrInvalidValue] otherwise.
+// SetPath sets a value at the given path. If called with an empty path the value must be of function kind, it
+// returns [ErrInvalidValue] otherwise.
 //
-//	It allows set children elements, is responsibility of backend to allow functions with children elements or forbid them. Resolves pointer types with any level of indirection.
+// It allows set children elements, is responsibility of backend to allow functions with children elements or forbid
+// them. Resolves pointer types with any level of indirection.
 //
 // Implements [ExposeNode].
 func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
@@ -374,8 +381,10 @@ func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *ExposeO
 	}
 
 	if _, ok := n.Children[path[0]]; !ok {
-		var node ExposeNode
-		var err error
+		var (
+			node ExposeNode
+			err  error
+		)
 
 		if len(path) == 1 {
 			node, err = nodeFromVal(val)

@@ -1,3 +1,4 @@
+//nolint:err113 // Allow dynamic errors on tests.
 package luaconf_test
 
 import (
@@ -21,11 +22,11 @@ func (b *TestBackend) DoString(luaCode string) error {
 	return b.doErrors[luaCode]
 }
 
-func (b TestBackend) Expose(path string, val any, opts *backend.ExposeOptions) error {
+func (b *TestBackend) Expose(path string, _ any, _ *backend.ExposeOptions) error {
 	return b.exposeErrors[path]
 }
 
-func (b *TestBackend) Source(mainFile io.Reader) error {
+func (b *TestBackend) Source(_ io.Reader) error {
 	return b.sourceError
 }
 
@@ -60,7 +61,6 @@ func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
 	default:
 		t.Fatalf("unsupported slice type: %T", slice)
 	}
-
 }
 
 func convertSlice[T luaconf.Value](in []any) []T {
@@ -151,9 +151,9 @@ func TestContext_ExposeObjShouldExpectAPointer(t *testing.T) {
 		t.Error("expected a non-nil error")
 	}
 
-	exposeErr, ok := errors.AsType[*luaconf.ExposeErr](err)
+	exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
 	if !ok {
-		t.Fatalf("expected error to be a '%T' got '%v'", &luaconf.ExposeErr{}, err)
+		t.Fatalf("expected error to be a '%T' got '%v'", &luaconf.ExposeError{}, err)
 	}
 
 	if exposeErr.Kind != luaconf.ErrKindExpectedPointer {
@@ -210,6 +210,8 @@ func TestContext_ExposeValShouldReturnBackendErrors(t *testing.T) {
 
 	for name, val := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			const path = "my.path"
 
 			mainReader := strings.NewReader("print(\"hello world\")")
@@ -253,10 +255,8 @@ func TestContext_ExposeValShouldReturnBackendErrors(t *testing.T) {
 			if !errors.Is(err, expectedErr) {
 				t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
 			}
-
 		})
 	}
-
 }
 
 func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
@@ -276,6 +276,8 @@ func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
 
 	for name, val := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			const path = "my.path"
 
 			mainReader := strings.NewReader("print(\"hello world\")")
@@ -300,10 +302,8 @@ func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
 			if !errors.Is(err, expectedErr) {
 				t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
 			}
-
 		})
 	}
-
 }
 
 func TestContext_ExposeConstShouldReturnBackendErrors(t *testing.T) {
@@ -392,7 +392,7 @@ func TestContext_ExposeFuncShouldExpectAFunction(t *testing.T) {
 		t.Error("expected a non-nil error")
 	}
 
-	exposeErr, ok := errors.AsType[*luaconf.ExposeErr](err)
+	exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
 	if !ok {
 		t.Fatalf("expected error to be '%v' got '%v'", expectedErrKind, err)
 	}

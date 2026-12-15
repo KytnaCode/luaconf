@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// ErrorKind allows matching different kinds of [ExposeErr]'s.
+// ErrorKind allows matching different kinds of [ExposeError]'s.
 //
 //go:generate go tool stringer -type=ErrorKind
 type ErrorKind int
@@ -27,8 +27,8 @@ func getErrorMsg(kind ErrorKind) string {
 	}
 }
 
-// ExposeErr contains information about an error on exposing a go object or value to Lua.
-type ExposeErr struct {
+// ExposeError contains information about an error on exposing a go object or value to Lua.
+type ExposeError struct {
 	// Path the path of the exposed value.
 	Path string
 
@@ -39,8 +39,8 @@ type ExposeErr struct {
 	Kind ErrorKind
 }
 
-func newExposeErr(path string, value any, kind ErrorKind) *ExposeErr {
-	return &ExposeErr{
+func newExposeErr(path string, value any, kind ErrorKind) *ExposeError {
+	return &ExposeError{
 		Path:  path,
 		Value: value,
 		Kind:  kind,
@@ -48,11 +48,13 @@ func newExposeErr(path string, value any, kind ErrorKind) *ExposeErr {
 }
 
 // Error implements `error`.
-func (e *ExposeErr) Error() string {
+func (e *ExposeError) Error() string {
 	return fmt.Sprintf("%s: %s", e.Path, getErrorMsg(e.Kind))
 }
 
 // Errors contains all errors occurred during configuration execution.
+//
+//nolint:errname // I feel `Errors` is a more API friendly name.
 type Errors struct {
 	// List of individual errors, expected errors will be [ExposeErr], backend errors will be attached as-is.
 	errs []error

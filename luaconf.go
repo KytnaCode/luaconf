@@ -1,6 +1,8 @@
+// Package luaconf allows to easily implement Lua-based configuration in your Go apps.
 package luaconf
 
 import (
+	"fmt"
 	"io"
 	"reflect"
 
@@ -11,11 +13,11 @@ import (
 // Backend is used to execute Lua code and expose data from Go.
 type Backend = backend.Backend
 
-// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and the name they will
-// have.
+// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and
+// the name they will have.
 //
-// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name. use meth. Name to keep
-// it as is.
+// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name.
+// use meth. Name to keep it as is.
 type MethodExposer = backend.MethodExposer
 
 var (
@@ -35,7 +37,7 @@ func Methods(names ...string) MethodExposer {
 		nameMap[name] = struct{}{}
 	}
 
-	return func(info *backend.ValueInfo, meth reflect.Method) string {
+	return func(_ *backend.ValueInfo, meth reflect.Method) string {
 		_, ok := nameMap[meth.Name]
 
 		if ok {
@@ -56,7 +58,7 @@ func MethodsSkip(names ...string) MethodExposer {
 		nameMap[name] = struct{}{}
 	}
 
-	return func(info *backend.ValueInfo, meth reflect.Method) string {
+	return func(_ *backend.ValueInfo, meth reflect.Method) string {
 		if !meth.IsExported() {
 			return ""
 		}
@@ -72,7 +74,7 @@ func MethodsSkip(names ...string) MethodExposer {
 }
 
 // MethodsAll exposes all exported methods with their names converted to snake case.
-func MethodsAll(info *backend.ValueInfo, meth reflect.Method) string {
+func MethodsAll(_ *backend.ValueInfo, meth reflect.Method) string {
 	if meth.IsExported() {
 		return caseconv.Snake(meth.Name)
 	}
@@ -80,10 +82,11 @@ func MethodsAll(info *backend.ValueInfo, meth reflect.Method) string {
 	return ""
 }
 
-// MethodAllEvenUnexportedInternalMethods exposes all methods, even unexported ones with their names converted to snake case.
+// MethodAllEvenUnexportedInternalMethods exposes all methods, even unexported ones with their names converted to
+// snake case.
 //
 // Not recommended.
-func MethodAllEvenUnexportedInternalMethods(info *backend.ValueInfo, meth reflect.Method) string {
+func MethodAllEvenUnexportedInternalMethods(_ *backend.ValueInfo, meth reflect.Method) string {
 	return caseconv.Snake(meth.Name)
 }
 
@@ -114,9 +117,15 @@ func (ctx *Context) Close() error {
 		return nil
 	}
 
-	return closer.Close()
+	if err := closer.Close(); err != nil {
+		return fmt.Errorf("failed to close backend: %w", err)
+	}
+
+	return nil
 }
 
+// DoString schedules a string of Lua code to be executed on configuration source.
+//
 // TODO(docs): Improve docs.
 func (ctx *Context) DoString(luaCode string) {
 	err := ctx.backend.DoString(luaCode)
@@ -127,8 +136,8 @@ func (ctx *Context) DoString(luaCode string) {
 	}
 }
 
-// ExposeObj exposes a Go struct as a plain Lua table, obj must be a pointer, once [Context.Source] called it will contain fields written
-// in Lua configuration.
+// ExposeObj exposes a Go struct as a plain Lua table, obj must be a pointer, once [Context.Source] called it will
+// contain fields written in Lua configuration.
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer) {
@@ -181,7 +190,7 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 // ExposeSlice exposes a Go slice of primitive values to Lua.
 //
 // TODO(docs): Add examples.
-func (ctx *Context) ExposeSlice[T Value](path string, val []T, methodExposer MethodExposer) {
+func (ctx *Context) ExposeSlice[T Value](path string, val []T, _ MethodExposer) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
@@ -193,7 +202,7 @@ func (ctx *Context) ExposeSlice[T Value](path string, val []T, methodExposer Met
 // ExposeMap exposes a Go map of primitive values to Lua.
 //
 // TODO(docs): Add examples.
-func (ctx *Context) ExposeMap[K, V Value](path string, val map[K]V, methodExposer MethodExposer) {
+func (ctx *Context) ExposeMap[K, V Value](path string, val map[K]V, _ MethodExposer) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)

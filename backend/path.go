@@ -22,9 +22,9 @@ func EmptyPath() Path {
 
 // PathFromString returns a [Path] from its string form.
 //
-// ```
-// path := PathFromString("my.multiple.segment.path")
-// ```
+// Example:
+//
+//	path := PathFromString("my.multiple.segment.path")
 func PathFromString(str string) Path {
 	withoutSpaces := strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
