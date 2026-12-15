@@ -914,3 +914,64 @@ func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
 		t.Errorf("expected error to be ErrPointerMethodsNotSupported, got '%v'", err)
 	}
 }
+
+type MyClass struct {
+	Name string `luaconf:"name"`
+	Age  uint   `luaconf:"age"`
+}
+
+func (s *MyClass) SetNameAndAge(name string, age uint) {
+	s.Name = name
+	s.Age = age
+}
+
+func NewMyClass(name string, age uint) *MyClass {
+	return &MyClass{
+		Name: name,
+		Age:  age,
+	}
+}
+
+func TestGopherBackendShouldExposeClasses(t *testing.T) {
+	t.Parallel()
+
+	const (
+		expectedName = "Amity Blight"
+		expectedAge  = 15
+	)
+
+	back := backend.Gopher()
+
+	myClass := MyClass{}
+
+	methods := map[string]reflect.Value{
+		"new": reflect.ValueOf(NewMyClass),
+	}
+
+	err := back.Expose("my_class", &myClass, &backend.ExposeOptions{AsClass: true, Handle: true, StaticMethods: methods})
+	if err != nil {
+		t.Fatalf("could not expose class: %v", err)
+	}
+
+	mainFileContent := `
+	my_class = my_class.new("%v", 0)
+
+	my_class.set_name_and_age(my_class.name, %v)
+	`
+
+	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, expectedName, expectedAge))
+
+	err = back.Source(mainFile)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if myClass.Name != expectedName {
+		t.Errorf("expected name to be '%v', got '%v'", expectedName, myClass.Name)
+	}
+
+	if myClass.Age != expectedAge {
+		t.Errorf("expected age to be %v, got %v", expectedAge, myClass.Age)
+	}
+
+}

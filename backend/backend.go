@@ -12,6 +12,7 @@ const (
 	StructTagName      = "luaconf"
 	StructTagOmitZero  = "omitzero"
 	StructTagOmitEmpty = "omitempty"
+	StructTagStatic    = "static"
 	StructTagSeparator = ","
 )
 
@@ -53,15 +54,18 @@ type ExposeOptions struct {
 	AsClass       bool
 	Handle        bool
 	MethodExposer MethodExposer
+	StaticMethods map[string]reflect.Value
 }
 
 type ValueInfo struct {
 	Depth int
+	Class bool
 }
 
 type ValueMetadata struct {
 	ValueInfo
 
+	StaticMethods map[string]reflect.Value
 	MethodExposer MethodExposer
 }
 

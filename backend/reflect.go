@@ -9,21 +9,22 @@ import (
 // ReadTag reads luaconf struct tag and extract table key name (fallbacks to field's name) and if omitempty or omitzero are set.
 //
 // Returns an [ErrInvalidTag] error with a malformed tag.
-func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, err error) {
+func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static bool, err error) {
 	tagValue := field.Tag.Get(StructTagName)
 
 	if tagValue == "" {
-		return field.Name, OmitDisable, nil
+		return field.Name, OmitDisable, false, nil
 	}
 
 	tagParts := strings.Split(tagValue, StructTagSeparator)
 
-	if len(tagParts) < 1 || len(tagParts) > 2 {
-		return "", OmitDisable, fmt.Errorf("luaconf tag must have one or two components: %w", ErrInvalidTag)
+	if len(tagParts) < 1 || len(tagParts) > 3 {
+		return "", OmitDisable, false, fmt.Errorf("luaconf tag must have one to three components: %w", ErrInvalidTag)
 	}
 
 	name = tagParts[0]
 	omit = OmitDisable
+	static = false
 
 	if len(tagParts) == 2 {
 		switch tagParts[1] {
@@ -36,11 +37,15 @@ func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, err err
 		}
 	}
 
-	if name == "" {
-		return field.Name, omit, nil
+	if len(tagParts) == 3 && tagParts[2] == StructTagStatic {
+		static = true
 	}
 
-	return name, omit, nil
+	if name == "" {
+		name = field.Name
+	}
+
+	return name, omit, static, nil
 }
 
 // IsEmpty check if a value is `empty` with empty meaning the same as in [encoding/json].
