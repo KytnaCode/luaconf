@@ -13,6 +13,23 @@ import (
 	"github.com/kytnacode/luaconf/backend"
 )
 
+type MyClass struct {
+	Name string `luaconf:"name"`
+	Age  uint   `luaconf:"age"`
+}
+
+func NewMyClass(name string, age uint) *MyClass {
+	return &MyClass{
+		Name: name,
+		Age:  age,
+	}
+}
+
+func (s *MyClass) SetNameAndAge(name string, age uint) {
+	s.Name = name
+	s.Age = age
+}
+
 func marshal(t *testing.T, val any) string {
 	t.Helper()
 
@@ -112,8 +129,7 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	errs = errors.Join(errs, back.Expose("my_float64", &gotValues.MyFloat64, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_float32", &gotValues.MyFloat32, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_string", &gotValues.MyString, &backend.ExposeOptions{Handle: true}))
-	errs = errors.Join(errs, back.Expose("my_bool", &gotValues.MyBool, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("my_bool", &gotValues.MyBool, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5,lll
 	if errs != nil {
 		t.Fatalf("could not expose values: %v", errs)
 	}
@@ -129,6 +145,7 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	}
 }
 
+//nolint:lll // This test is actually cleaner with long lines.
 func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	t.Parallel()
 
@@ -205,34 +222,112 @@ func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	tmpl := template.Must(template.New("lua-test").Parse(tmplText))
 
 	expectedValues := Values{
-		MyIntSlice:            []int{42, 57},
-		MyInt64Slice:          []int64{1, 2, 3, 4, 5},
-		MyInt32Slice:          []int32{1, 1, 2, 3, 5, 8, 13},
-		MyInt16Slice:          []int16{0b1, 0b10, 0b100, 0b1000},
-		MyInt8Slice:           []int8{64, 32, 16, 8, 4, 2, 1},
-		MyUintSlice:           []uint{99999, 9999, 999, 99, 9},
-		MyUInt64Slice:         []uint64{123456789, 12345678, 1234567, 123456, 12345, 1234, 123, 12, 1},
-		MyUInt32Slice:         []uint32{1, 2, 4, 8, 16, 32},
-		MyUInt16Slice:         []uint16{1, 2, 4, 8, 16},
-		MyUint8Slice:          []uint8{128, 32, 16, 8, 4, 2, 1},
-		MyFloat64Slice:        []float64{3., 0.1, 0.04, 0.001, 0.0005, 0.00009},
-		MyFloat32Slice:        []float32{2., 0.7, 0.01, 0.007},
-		MyStringSlice:         []string{"No", "me", "subestimes", "guardian", "Wrath", ", yo", "soy", "Luz", "la", "humana", "guerrera", "de", "la", "Paz"},
-		MyBoolSlice:           []bool{true, false, true, false},
-		MyIntSlicePointer:     []*int{new(42), new(57)},
-		MyInt64SlicePointer:   []*int64{new(int64(1)), new(int64(2)), new(int64(3)), new(int64(4)), new(int64(5))},
-		MyInt32SlicePointer:   []*int32{new(int32(1)), new(int32(1)), new(int32(2)), new(int32(3)), new(int32(5)), new(int32(8)), new(int32(13))},
-		MyInt16SlicePointer:   []*int16{new(int16(0b1)), new(int16(0b10)), new(int16(0b100)), new(int16(0b1000))},
-		MyInt8SlicePointer:    []*int8{new(int8(64)), new(int8(32)), new(int8(16)), new(int8(8)), new(int8(4)), new(int8(2)), new(int8(1))},
-		MyUintSlicePointer:    []*uint{new(uint(99999)), new(uint(9999)), new(uint(999)), new(uint(99)), new(uint(9))},
-		MyUInt64SlicePointer:  []*uint64{new(uint64(123456789)), new(uint64(12345678)), new(uint64(1234567)), new(uint64(123456)), new(uint64(12345)), new(uint64(1234)), new(uint64(123)), new(uint64(12)), new(uint64(1))},
-		MyUInt32SlicePointer:  []*uint32{new(uint32(1)), new(uint32(2)), new(uint32(4)), new(uint32(8)), new(uint32(16)), new(uint32(32))},
-		MyUInt16SlicePointer:  []*uint16{new(uint16(1)), new(uint16(2)), new(uint16(4)), new(uint16(8)), new(uint16(16))},
-		MyUint8SlicePointer:   []*uint8{new(uint8(128)), new(uint8(32)), new(uint8(16)), new(uint8(8)), new(uint8(4)), new(uint8(2)), new(uint8(1))},
-		MyFloat64SlicePointer: []*float64{new(float64(3.)), new(float64(0.1)), new(float64(0.04)), new(float64(0.001)), new(float64(0.0005)), new(float64(0.00009))},
+		MyIntSlice:     []int{42, 57},
+		MyInt64Slice:   []int64{1, 2, 3, 4, 5},
+		MyInt32Slice:   []int32{1, 1, 2, 3, 5, 8, 13},
+		MyInt16Slice:   []int16{0b1, 0b10, 0b100, 0b1000},
+		MyInt8Slice:    []int8{64, 32, 16, 8, 4, 2, 1},
+		MyUintSlice:    []uint{99999, 9999, 999, 99, 9},
+		MyUInt64Slice:  []uint64{123456789, 12345678, 1234567, 123456, 12345, 1234, 123, 12, 1},
+		MyUInt32Slice:  []uint32{1, 2, 4, 8, 16, 32},
+		MyUInt16Slice:  []uint16{1, 2, 4, 8, 16},
+		MyUint8Slice:   []uint8{128, 32, 16, 8, 4, 2, 1},
+		MyFloat64Slice: []float64{3., 0.1, 0.04, 0.001, 0.0005, 0.00009},
+		MyFloat32Slice: []float32{2., 0.7, 0.01, 0.007},
+		MyStringSlice: []string{
+			"No",
+			"me",
+			"subestimes",
+			"guardian",
+			"Wrath",
+			", yo",
+			"soy",
+			"Luz",
+			"la",
+			"humana",
+			"guerrera",
+			"de",
+			"la",
+			"Paz",
+		},
+		MyBoolSlice:         []bool{true, false, true, false},
+		MyIntSlicePointer:   []*int{new(42), new(57)},
+		MyInt64SlicePointer: []*int64{new(int64(1)), new(int64(2)), new(int64(3)), new(int64(4)), new(int64(5))},
+		MyInt32SlicePointer: []*int32{
+			new(int32(1)),
+			new(int32(1)),
+			new(int32(2)),
+			new(int32(3)),
+			new(int32(5)),
+			new(int32(8)),
+			new(int32(13)),
+		},
+		MyInt16SlicePointer: []*int16{new(int16(0b1)), new(int16(0b10)), new(int16(0b100)), new(int16(0b1000))},
+		MyInt8SlicePointer: []*int8{
+			new(int8(64)),
+			new(int8(32)),
+			new(int8(16)),
+			new(int8(8)),
+			new(int8(4)),
+			new(int8(2)),
+			new(int8(1)),
+		},
+		MyUintSlicePointer: []*uint{new(uint(99999)), new(uint(9999)), new(uint(999)), new(uint(99)), new(uint(9))},
+		MyUInt64SlicePointer: []*uint64{
+			new(uint64(123456789)),
+			new(uint64(12345678)),
+			new(uint64(1234567)),
+			new(uint64(123456)),
+			new(uint64(12345)),
+			new(uint64(1234)),
+			new(uint64(123)),
+			new(uint64(12)),
+			new(uint64(1)),
+		},
+		MyUInt32SlicePointer: []*uint32{
+			new(uint32(1)),
+			new(uint32(2)),
+			new(uint32(4)),
+			new(uint32(8)),
+			new(uint32(16)),
+			new(uint32(32)),
+		},
+		MyUInt16SlicePointer: []*uint16{new(uint16(1)), new(uint16(2)), new(uint16(4)), new(uint16(8)), new(uint16(16))},
+		MyUint8SlicePointer: []*uint8{
+			new(uint8(128)),
+			new(uint8(32)),
+			new(uint8(16)),
+			new(uint8(8)),
+			new(uint8(4)),
+			new(uint8(2)),
+			new(uint8(1)),
+		},
+		MyFloat64SlicePointer: []*float64{
+			new(float64(3.)),
+			new(float64(0.1)),
+			new(float64(0.04)),
+			new(float64(0.001)),
+			new(float64(0.0005)),
+			new(float64(0.00009)),
+		},
 		MyFloat32SlicePointer: []*float32{new(float32(2.)), new(float32(0.7)), new(float32(0.01)), new(float32(0.007))},
-		MyStringSlicePointer:  []*string{new("No"), new("me"), new("subestimes"), new("guardian"), new("Wrath"), new(", yo"), new("soy"), new("Luz"), new("la"), new("humana"), new("guerrera"), new("de"), new("la"), new("Paz")},
-		MyBoolSlicePointer:    []*bool{new(true), new(false), new(true), new(false)},
+		MyStringSlicePointer: []*string{
+			new("No"),
+			new("me"),
+			new("subestimes"),
+			new("guardian"),
+			new("Wrath"),
+			new(", yo"),
+			new("soy"),
+			new("Luz"),
+			new("la"),
+			new("humana"),
+			new("guerrera"),
+			new("de"),
+			new("la"),
+			new("Paz"),
+		},
+		MyBoolSlicePointer: []*bool{new(true), new(false), new(true), new(false)},
 	}
 
 	var buf bytes.Buffer
@@ -273,8 +368,11 @@ func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	errs = errors.Join(errs, back.Expose("my_float64_slice_pointer", &gotValues.MyFloat64SlicePointer, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_float32_slice_pointer", &gotValues.MyFloat32SlicePointer, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_string_slice_pointer", &gotValues.MyStringSlicePointer, &backend.ExposeOptions{Handle: true}))
-	errs = errors.Join(errs, back.Expose("my_bool_slice_pointer", &gotValues.MyBoolSlicePointer, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose( //nolint:wsl_v5
+		"my_bool_slice_pointer",
+		&gotValues.MyBoolSlicePointer,
+		&backend.ExposeOptions{Handle: true},
+	))
 	if errs != nil {
 		t.Fatalf("could not expose values: %v", errs)
 	}
@@ -290,6 +388,7 @@ func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	}
 }
 
+//nolint:lll // This test is actually cleaner with long lines.
 func TestGopherBackendShouldExposeMaps(t *testing.T) {
 	t.Parallel()
 
@@ -366,35 +465,95 @@ func TestGopherBackendShouldExposeMaps(t *testing.T) {
 	tmpl := template.Must(template.New("lua-test").Parse(tmplText))
 
 	expectedValues := Values{
-		MyIntMap:            map[string]int{"a": 42, "b": 57},
-		MyInt64Map:          map[int]int64{1: 1, 2: 2, 3: 3, 4: 4, 5: 5},
-		MyInt32Map:          map[uint16]int32{1: 1, 2: 1, 4: 2, 8: 3, 16: 5, 32: 8, 64: 13},
-		MyInt16Map:          map[bool]int16{true: 0b1, false: 0b10},
-		MyInt8Map:           map[bool]int8{false: 64, true: 32},
-		MyUintMap:           map[int8]uint{4: 99999, 2: 9999, 3: 999, 1: 99, 5: 9},
-		MyUInt64Map:         map[uint32]uint64{6: 123456789, 2: 12345678, 12: 1234567, 19: 123456, 1: 12345, 99: 1234, 123: 123, 4: 12, 3: 1},
-		MyUInt32Map:         map[uint8]uint32{32: 1, 16: 2, 8: 4, 4: 8, 2: 16, 1: 32},
-		MyUInt16Map:         map[bool]uint16{true: 1, false: 2},
-		MyUint8Map:          map[string]uint8{"a": 128, "b": 32, "c": 16, "d": 8, "e": 4, "f": 2, "g": 1},
-		MyFloat64Map:        map[int]float64{1: 3., 10: 0.1, 100: 0.04, 1000: 0.001, 10000: 0.0005, 100000: 0.00009},
-		MyFloat32Map:        map[uint32]float32{uint32(1): 2., uint32(10): 0.7, uint32(100): 0.01, uint32(1000): 0.007},
-		MyStringMap:         map[int]string{1: "Ma-", 2: "-te-", 3: "-nme", 4: "por", 5: "fa-", 6: "-vor"},
-		MyBoolMap:           map[bool]bool{false: true, true: false},
-		MyIntMapPointer:     map[int16]*int{57: new(42), 42: new(57)},
-		MyInt64MapPointer:   map[string]*int64{"i": new(int64(1)), "m": new(int64(2)), "g": new(int64(3)), "a": new(int64(4)), "y": new(int64(5))},
-		MyInt32MapPointer:   map[bool]*int32{true: new(int32(1)), false: new(int32(1))},
-		MyInt16MapPointer:   map[uint8]*int16{uint8(123): new(int16(0b1)), uint8(132): new(int16(0b10)), uint8(111): new(int16(0b100)), uint8(127): new(int16(0b1000))},
-		MyInt8MapPointer:    map[uint16]*int8{1: new(int8(64)), 2: new(int8(32)), 4: new(int8(16)), 8: new(int8(8))},
-		MyUintMapPointer:    map[uint32]*uint{10000: new(uint(99999)), 1000: new(uint(9999)), 100: new(uint(999)), 10: new(uint(99))},
-		MyUInt64MapPointer:  map[uint64]*uint64{'p': new(uint64(123456789)), 'a': new(uint64(12345678)), 'i': new(uint64(1234567)), 'n': new(uint64(123456))},
-		MyUInt32MapPointer:  map[int8]*uint32{1: new(uint32(1)), 2: new(uint32(2)), 3: new(uint32(4)), 4: new(uint32(8)), 5: new(uint32(16))},
-		MyUInt16MapPointer:  map[int16]*uint16{16: new(uint16(1)), 8: new(uint16(2)), 4: new(uint16(4)), 2: new(uint16(8)), 1: new(uint16(16))},
-		MyUint8MapPointer:   map[int32]*uint8{4: new(uint8(128)), 8: new(uint8(32)), 16: new(uint8(16)), 32: new(uint8(8)), 64: new(uint8(4))},
-		MyFloat64MapPointer: map[int64]*float64{1: new(float64(3.)), 10: new(float64(0.1)), 100: new(float64(0.04)), 1000: new(float64(0.001))},
+		MyIntMap:   map[string]int{"a": 42, "b": 57},
+		MyInt64Map: map[int]int64{1: 1, 2: 2, 3: 3, 4: 4, 5: 5},
+		MyInt32Map: map[uint16]int32{1: 1, 2: 1, 4: 2, 8: 3, 16: 5, 32: 8, 64: 13},
+		MyInt16Map: map[bool]int16{true: 0b1, false: 0b10},
+		MyInt8Map:  map[bool]int8{false: 64, true: 32},
+		MyUintMap:  map[int8]uint{4: 99999, 2: 9999, 3: 999, 1: 99, 5: 9},
+		MyUInt64Map: map[uint32]uint64{
+			6:   123456789,
+			2:   12345678,
+			12:  1234567,
+			19:  123456,
+			1:   12345,
+			99:  1234,
+			123: 123,
+			4:   12,
+			3:   1,
+		},
+		MyUInt32Map:     map[uint8]uint32{32: 1, 16: 2, 8: 4, 4: 8, 2: 16, 1: 32},
+		MyUInt16Map:     map[bool]uint16{true: 1, false: 2},
+		MyUint8Map:      map[string]uint8{"a": 128, "b": 32, "c": 16, "d": 8, "e": 4, "f": 2, "g": 1},
+		MyFloat64Map:    map[int]float64{1: 3., 10: 0.1, 100: 0.04, 1000: 0.001, 10000: 0.0005, 100000: 0.00009},
+		MyFloat32Map:    map[uint32]float32{uint32(1): 2., uint32(10): 0.7, uint32(100): 0.01, uint32(1000): 0.007},
+		MyStringMap:     map[int]string{1: "Ma-", 2: "-te-", 3: "-nme", 4: "por", 5: "fa-", 6: "-vor"},
+		MyBoolMap:       map[bool]bool{false: true, true: false},
+		MyIntMapPointer: map[int16]*int{57: new(42), 42: new(57)},
+		MyInt64MapPointer: map[string]*int64{
+			"i": new(int64(1)),
+			"m": new(int64(2)),
+			"g": new(int64(3)),
+			"a": new(int64(4)),
+			"y": new(int64(5)),
+		},
+		MyInt32MapPointer: map[bool]*int32{true: new(int32(1)), false: new(int32(1))},
+		MyInt16MapPointer: map[uint8]*int16{
+			uint8(123): new(int16(0b1)),
+			uint8(132): new(int16(0b10)),
+			uint8(111): new(int16(0b100)),
+			uint8(127): new(int16(0b1000)),
+		},
+		MyInt8MapPointer: map[uint16]*int8{1: new(int8(64)), 2: new(int8(32)), 4: new(int8(16)), 8: new(int8(8))},
+		MyUintMapPointer: map[uint32]*uint{
+			10000: new(uint(99999)),
+			1000:  new(uint(9999)),
+			100:   new(uint(999)),
+			10:    new(uint(99)),
+		},
+		MyUInt64MapPointer: map[uint64]*uint64{
+			'p': new(uint64(123456789)),
+			'a': new(uint64(12345678)),
+			'i': new(uint64(1234567)),
+			'n': new(uint64(123456)),
+		},
+		MyUInt32MapPointer: map[int8]*uint32{
+			1: new(uint32(1)),
+			2: new(uint32(2)),
+			3: new(uint32(4)),
+			4: new(uint32(8)),
+			5: new(uint32(16)),
+		},
+		MyUInt16MapPointer: map[int16]*uint16{
+			16: new(uint16(1)),
+			8:  new(uint16(2)),
+			4:  new(uint16(4)),
+			2:  new(uint16(8)),
+			1:  new(uint16(16)),
+		},
+		MyUint8MapPointer: map[int32]*uint8{
+			4:  new(uint8(128)),
+			8:  new(uint8(32)),
+			16: new(uint8(16)),
+			32: new(uint8(8)),
+			64: new(uint8(4)),
+		},
+		MyFloat64MapPointer: map[int64]*float64{
+			1:    new(float64(3.)),
+			10:   new(float64(0.1)),
+			100:  new(float64(0.04)),
+			1000: new(float64(0.001)),
+		},
 		MyFloat32MapPointer: map[int32]*float32{int32(1): new(float32(2.)), int32(2): new(float32(0.7))},
 		MyStringMapPointer:  map[uint32]*string{uint32(1): new("Ma-"), uint32(2): new("-te-"), uint32(3): new("-nme")},
-		MyBoolMapPointer:    map[uint64]*bool{uint64(3): new(true), uint64(9): new(false), uint64(27): new(true), uint64(81): new(false)},
+		MyBoolMapPointer: map[uint64]*bool{
+			uint64(3):  new(true),
+			uint64(9):  new(false),
+			uint64(27): new(true),
+			uint64(81): new(false),
+		},
 	}
+
 	var buf bytes.Buffer
 
 	err := tmpl.Execute(&buf, expectedValues)
@@ -433,8 +592,7 @@ func TestGopherBackendShouldExposeMaps(t *testing.T) {
 	errs = errors.Join(errs, back.Expose("my_float64_map_pointer", &gotValues.MyFloat64MapPointer, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_float32_map_pointer", &gotValues.MyFloat32MapPointer, &backend.ExposeOptions{Handle: true}))
 	errs = errors.Join(errs, back.Expose("my_string_map_pointer", &gotValues.MyStringMapPointer, &backend.ExposeOptions{Handle: true}))
-	errs = errors.Join(errs, back.Expose("my_bool_map_pointer", &gotValues.MyBoolMapPointer, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("my_bool_map_pointer", &gotValues.MyBoolMapPointer, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
 	if errs != nil {
 		t.Fatalf("could not expose values: %v", errs)
 	}
@@ -454,7 +612,7 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	t.Parallel()
 
 	greet := func(name string) string {
-		return fmt.Sprintf("Hello %s", name)
+		return "Hello " + name
 	}
 
 	type MulData struct {
@@ -492,8 +650,7 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	errs = errors.Join(errs, back.Expose("greet", greet, nil))
 	errs = errors.Join(errs, back.Expose("mul", mul, nil))
 	errs = errors.Join(errs, back.Expose("result_name", &gotName, &backend.ExposeOptions{Handle: true}))
-	errs = errors.Join(errs, back.Expose("result_float", &gotFloat, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("result_float", &gotFloat, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
 	if errs != nil {
 		t.Fatalf("could not expose function and/or result: %v", errs)
 	}
@@ -523,7 +680,7 @@ func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
 	t.Parallel()
 
 	greet := func(name string) string {
-		return fmt.Sprintf("Hello %s", name)
+		return "Hello " + name
 	}
 
 	const name = "Atsuko Kagari"
@@ -543,8 +700,7 @@ func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
 	var gotResult string
 
 	errs = errors.Join(errs, back.Expose("nested.greet", greet, nil))
-	errs = errors.Join(errs, back.Expose("result", &gotResult, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("result", &gotResult, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
 	if errs != nil {
 		t.Fatalf("could not expose function and/or result: %v", errs)
 	}
@@ -565,7 +721,7 @@ func TestGopherBackendShouldAllowSetFunctionChildren(t *testing.T) {
 	t.Parallel()
 
 	greet := func(name string) string {
-		return fmt.Sprintf("Hello %s", name)
+		return "Hello " + name
 	}
 
 	const name = "Atsuko Kagari"
@@ -579,8 +735,7 @@ func TestGopherBackendShouldAllowSetFunctionChildren(t *testing.T) {
 	var gotResult string
 
 	errs = errors.Join(errs, back.Expose("greet", greet, nil))
-	errs = errors.Join(errs, back.Expose("greet.result", &gotResult, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("greet.result", &gotResult, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
 	if errs != nil {
 		t.Fatalf("could not expose function and/or result: %v", errs)
 	}
@@ -608,7 +763,6 @@ func TestGopherBackendShouldExposeStructs(t *testing.T) {
 		StringField   string
 		IntField      int
 		WithStructTag bool `luaconf:"struct_tag"`
-		//nolint:unused // for testing porpuses.
 		unexported    string
 		OmitEmpty     map[string]int `luaconf:",omitempty"`
 		OmitZero      []string       `luaconf:",omitzero"`
@@ -704,7 +858,6 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	type MyStruct struct {
 		StringField   string
 		WithStructTag bool `luaconf:"struct_tag"`
-		//nolint:unused // for testing porpuses.
 		unexported    string
 		OmitEmpty     map[string]int `luaconf:",omitempty"`
 		OmitZero      []string       `luaconf:",omitzero"`
@@ -793,7 +946,11 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	}
 
 	if got.Recursive.StringField != expected.Recursive.StringField {
-		t.Errorf("expected Recursive.StringField to be '%v', got '%v'", expected.Recursive.StringField, got.Recursive.StringField)
+		t.Errorf(
+			"expected Recursive.StringField to be '%v', got '%v'",
+			expected.Recursive.StringField,
+			got.Recursive.StringField,
+		)
 	}
 }
 
@@ -838,7 +995,7 @@ func (s MyStructWithMethods) Greet() string {
 	return baseGreet(s.Name)
 }
 
-func MethodsExposeAll(info *backend.ValueInfo, meth reflect.Method) string {
+func MethodsExposeAll(_ *backend.ValueInfo, meth reflect.Method) string {
 	if !meth.IsExported() {
 		return ""
 	}
@@ -862,9 +1019,9 @@ func TestGopherBackendShouldExposeMethods(t *testing.T) {
 		got  string
 	)
 
+	//nolint:lll // I find it more readeable as a long line.
 	errs = errors.Join(errs, back.Expose("my_struct", myStruct, &backend.ExposeOptions{Handle: true, MethodExposer: MethodsExposeAll}))
-	errs = errors.Join(errs, back.Expose("result", &got, &backend.ExposeOptions{Handle: true}))
-
+	errs = errors.Join(errs, back.Expose("result", &got, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
 	if errs != nil {
 		t.Fatalf("exposition errors: %v", errs)
 	}
@@ -915,23 +1072,6 @@ func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
 	}
 }
 
-type MyClass struct {
-	Name string `luaconf:"name"`
-	Age  uint   `luaconf:"age"`
-}
-
-func (s *MyClass) SetNameAndAge(name string, age uint) {
-	s.Name = name
-	s.Age = age
-}
-
-func NewMyClass(name string, age uint) *MyClass {
-	return &MyClass{
-		Name: name,
-		Age:  age,
-	}
-}
-
 func TestGopherBackendShouldExposeClasses(t *testing.T) {
 	t.Parallel()
 
@@ -973,5 +1113,4 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 	if myClass.Age != expectedAge {
 		t.Errorf("expected age to be %v, got %v", expectedAge, myClass.Age)
 	}
-
 }

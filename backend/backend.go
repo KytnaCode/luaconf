@@ -1,4 +1,4 @@
-// Package backends implements luaconf backend and contains types for implementing your own.
+// Package backend implements luaconf backend and contains types for implementing your own.
 package backend
 
 import (
@@ -16,11 +16,11 @@ const (
 	StructTagSeparator = ","
 )
 
-// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and the name they will
-// have.
+// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and
+// the name they will have.
 //
-// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name. use meth. Name to keep
-// it as is.
+// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name.
+// use meth. Name to keep it as is.
 type MethodExposer func(info *ValueInfo, meth reflect.Method) string
 
 // FieldTagOmit represents if a field is flagged with omitempty or omitzero.
@@ -28,9 +28,13 @@ type FieldTagOmit int
 
 // Omit types.
 const (
-	// Default.
+	// OmitDisable always include field.
 	OmitDisable FieldTagOmit = iota
+
+	// OmitZero behaves as `omitzero` in [encoding/json/v2].
 	OmitZero
+
+	// OmitEmpty behaves as `omityempty` in [encoding/json/v2].
 	OmitEmpty
 )
 
@@ -41,15 +45,16 @@ var (
 	// ErrInvalidState indicates a bug in this library or backend or some invariant violated by unsafe code.
 	ErrInvalidState = errors.New("backend reached an invalid impossible state cause a bug or use of unsafe code")
 
-	// ErrInvalidExposedType indicates an exposed type is not the type it should be, it may be because it was reassigned from Lua code, by use
-	// of unsafe code violating validations or by a backend bug.
+	// ErrInvalidExposedType indicates an exposed type is not the type it should be, it may be because it was reassigned
+	// from Lua code, by use of unsafe code violating validations or by a backend bug.
 	ErrInvalidExposedType = errors.New("exposed type has an invalid type, maybe it was reassigned from lua code?")
 
 	// ErrNotImplemented indicates a feature is not implemented in current backend yet.
 	ErrNotImplemented = errors.New("feature not implemented in this backend yet")
 )
 
-// ExposeOptions is an internal backend options, you should only interact with it if you are developing a custom [Backend].
+// ExposeOptions is an internal backend options, you should only interact with it if you are developing a
+// custom [Backend].
 type ExposeOptions struct {
 	AsClass       bool
 	Handle        bool
@@ -57,11 +62,17 @@ type ExposeOptions struct {
 	StaticMethods map[string]reflect.Value
 }
 
+// ValueInfo contains exposed value extra info.
 type ValueInfo struct {
+	// Depth is how nested the values is, 1 for root objects, 2 for its children and so on.
 	Depth int
+
+	// Class indicates if values is or not a class.
 	Class bool
 }
 
+// ValueMetadata contains value's [ValueInfo] plus other metadata that shouldn't be accessible to user in things like
+// custom [MethodExposer] implementations.
 type ValueMetadata struct {
 	ValueInfo
 

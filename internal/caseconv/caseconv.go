@@ -1,3 +1,4 @@
+// Package caseconv implements simple case conversions.
 package caseconv
 
 import (

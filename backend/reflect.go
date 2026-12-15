@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// ReadTag reads luaconf struct tag and extract table key name (fallbacks to field's name) and if omitempty or omitzero are set.
+// ReadTag reads luaconf struct tag and extract table key name (fallbacks to field's name) and if omitempty or
+// omitzero are set.
 //
 // Returns an [ErrInvalidTag] error with a malformed tag.
 func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static bool, err error) {
@@ -88,7 +89,8 @@ func IsHashable(val reflect.Value) bool {
 	}
 }
 
-// FormatFieldName creates a string suitable for debugging of the form `ParentType.FieldName`. Expected parent to be a named struct.
+// FormatFieldName creates a string suitable for debugging of the form `ParentType.FieldName`. Expected parent
+// to be a named struct.
 func FormatFieldName(parent reflect.Value, field reflect.StructField) string {
 	return fmt.Sprintf("%v.%v", parent.Type().Name(), field.Name)
 }

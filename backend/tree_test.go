@@ -1,8 +1,8 @@
+//nolint:dupl // Explicitness over DRY.
 package backend_test
 
 import (
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -205,7 +205,6 @@ func TestExposeTree_ShouldSetStructs(t *testing.T) {
 	if !reflect.DeepEqual(*gotTable.Value, val) {
 		t.Fatalf("expected value to be '%v' got '%v'", val.Interface(), gotTable.Value.Interface())
 	}
-
 }
 
 func TestExposeTree_ShouldNotSetNotStructValuesToTables(t *testing.T) {
@@ -277,7 +276,7 @@ func TestExposeTree_ShouldSetFunctions(t *testing.T) {
 	t.Parallel()
 
 	myFunc := func(name string) string {
-		return fmt.Sprintf("Hello %s", name)
+		return "Hello " + name
 	}
 
 	val := reflect.ValueOf(myFunc)
@@ -310,14 +309,13 @@ func TestExposeTree_ShouldSetFunctions(t *testing.T) {
 	if expectedResult != gotResult {
 		t.Fatalf("expected function result when called with '%v' to be '%v' got '%v'", name, expectedResult, gotResult)
 	}
-
 }
 
 func TestExposeTree_ShouldSetNestedFunctions(t *testing.T) {
 	t.Parallel()
 
 	myFunc := func(name string) string {
-		return fmt.Sprintf("Hello %s", name)
+		return "Hello " + name
 	}
 
 	val := reflect.ValueOf(myFunc)
@@ -355,8 +353,8 @@ func TestExposeTree_ShouldSetNestedFunctions(t *testing.T) {
 func TestExposeTree_ShouldSetExposeOptions(t *testing.T) {
 	t.Parallel()
 
-	greet := func(name string) string {
-		return "idc who you're, fy"
+	greet := func(_ string) string {
+		return "idc who you are, fy"
 	}
 
 	cases := map[string]reflect.Value{
