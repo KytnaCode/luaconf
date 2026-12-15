@@ -86,7 +86,7 @@ func TestContext_DoShouldReturnBackendErrors(t *testing.T) {
 		doErrors: map[string]error{luaCode: expectedErr},
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	c.DoString(luaCode)
 
@@ -115,7 +115,7 @@ func TestContext_ExposeObjShouldReturnBackendErrors(t *testing.T) {
 		},
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	var myObj struct{}
 
@@ -140,7 +140,7 @@ func TestContext_ExposeObjShouldExpectAPointer(t *testing.T) {
 
 	testBackend := &TestBackend{}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	var myObj struct{}
 
@@ -176,7 +176,7 @@ func TestContext_ExposeClassShouldReturnBackendErrors(t *testing.T) {
 		},
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	var myObj struct{}
 
@@ -224,7 +224,7 @@ func TestContext_ExposeValShouldReturnBackendErrors(t *testing.T) {
 				},
 			}
 
-			c := luaconf.WithBackend(testBackend)
+			c := luaconf.New(testBackend)
 
 			switch v := val.(type) {
 			case bool:
@@ -290,7 +290,7 @@ func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
 				},
 			}
 
-			c := luaconf.WithBackend(testBackend)
+			c := luaconf.New(testBackend)
 
 			exposeSlicce(t, c, path, val)
 
@@ -321,7 +321,7 @@ func TestContext_ExposeConstShouldReturnBackendErrors(t *testing.T) {
 		},
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	myConst := 42
 
@@ -352,7 +352,7 @@ func TestContext_ExposeFuncShouldReturnBackendErrors(t *testing.T) {
 		},
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	myFunc := func(name string) string {
 		return fmt.Sprintf("hello %v", name)
@@ -381,7 +381,7 @@ func TestContext_ExposeFuncShouldExpectAFunction(t *testing.T) {
 
 	testBackend := &TestBackend{}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	nonFunc := "Diana Cavendish"
 
@@ -415,7 +415,7 @@ func TestContext_SourceShouldReturnBackendErrors(t *testing.T) {
 		sourceError: expectedErr,
 	}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	c.ExposeConst(path, "value")
 
@@ -441,7 +441,7 @@ func TestContextShouldCallMultipleMethodsWithoutError(t *testing.T) {
 
 	testBackend := &TestBackend{}
 
-	c := luaconf.WithBackend(testBackend)
+	c := luaconf.New(testBackend)
 
 	c.ExposeConst("global,first", "value")
 	c.ExposeConst("global.second", 2)
