@@ -103,8 +103,8 @@ type Context struct {
 	errors  Errors
 }
 
-// WithBackend creates a new [Context] with the given [Backend].
-func WithBackend(backend Backend) *Context {
+// New creates a new [Context] with the given [Backend].
+func New(backend Backend) *Context {
 	return &Context{
 		backend: backend,
 	}
