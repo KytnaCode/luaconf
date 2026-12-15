@@ -858,6 +858,7 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	type MyStruct struct {
 		StringField   string
 		WithStructTag bool `luaconf:"struct_tag"`
+		SkipField     int  `luaconf:"-"`
 		unexported    string
 		OmitEmpty     map[string]int `luaconf:",omitempty"`
 		OmitZero      []string       `luaconf:",omitzero"`
@@ -876,6 +877,7 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	expected := MyStruct{
 		StringField:   "hello world",
 		unexported:    "unexported",
+		SkipField:     27,
 		WithStructTag: true,
 		OmitEmpty:     map[string]int{},
 		OmitZero:      []string{},
@@ -894,6 +896,7 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 	tmplText := `
 	my_struct.StringField = "{{.StringField}}"
 	my_struct.unexported = "unexported" -- This shouldn't do anything
+	my_struct.SkipField = {{.SkipField}}
 	my_struct.struct_tag = {{.WithStructTag}}
 	my_struct.OmitEmpty = {}
 	my_struct.OmitZero = {}
@@ -951,6 +954,10 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 			expected.Recursive.StringField,
 			got.Recursive.StringField,
 		)
+	}
+
+	if got.SkipField != 0 {
+		t.Errorf("expected SkipField to be not set, got %v", got.SkipField)
 	}
 }
 
