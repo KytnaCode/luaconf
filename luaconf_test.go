@@ -34,7 +34,7 @@ func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
 	t.Helper()
 
 	if len(slice) == 0 {
-		c.ExposeSlice(path, []int{}, nil)
+		c.ExposeSlice(path, &[]int{}, nil)
 
 		return
 	}
@@ -63,14 +63,14 @@ func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
 	}
 }
 
-func convertSlice[T luaconf.Value](in []any) []T {
+func convertSlice[T luaconf.Value](in []any) *[]T {
 	out := make([]T, 0, len(in))
 
 	for _, value := range in {
 		out = append(out, value.(T))
 	}
 
-	return out
+	return &out
 }
 
 func TestContext_DoShouldReturnBackendErrors(t *testing.T) {
@@ -446,9 +446,9 @@ func TestContextShouldCallMultipleMethodsWithoutError(t *testing.T) {
 	c.ExposeConst("global,first", "value")
 	c.ExposeConst("global.second", 2)
 
-	c.ExposeSlice("global.my_slice", []string{"hello", "world"}, nil)
+	c.ExposeSlice("global.my_slice", &[]string{"hello", "world"}, nil)
 
-	c.ExposeMap("global.map", map[string]string{"Diana": "Cavendish", "Luz": "Noceda", "Amity": "Blight"}, nil)
+	c.ExposeMap("global.map", &map[string]string{"Diana": "Cavendish", "Luz": "Noceda", "Amity": "Blight"}, nil)
 
 	var myObj testObj
 

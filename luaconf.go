@@ -190,8 +190,8 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 // ExposeSlice exposes a Go slice of primitive values to Lua.
 //
 // TODO(docs): Add examples.
-func (ctx *Context) ExposeSlice[T Value](path string, val []T, _ MethodExposer) {
-	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
+func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer MethodExposer) {
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
@@ -202,8 +202,8 @@ func (ctx *Context) ExposeSlice[T Value](path string, val []T, _ MethodExposer) 
 // ExposeMap exposes a Go map of primitive values to Lua.
 //
 // TODO(docs): Add examples.
-func (ctx *Context) ExposeMap[K, V Value](path string, val map[K]V, _ MethodExposer) {
-	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
+func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer MethodExposer) {
+	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.errs = append(ctx.errors.errs, err)
 
