@@ -7,7 +7,7 @@ import (
 )
 
 // ReadTag reads luaconf struct tag and extract table key name (fallbacks to field's name) and if omitempty or
-// omitzero are set.
+// omitzero are set. If returned name it's the empty string, the field must be skipped.
 //
 // Returns an [ErrInvalidTag] error with a malformed tag.
 func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static bool, err error) {
@@ -15,6 +15,10 @@ func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static 
 
 	if tagValue == "" {
 		return field.Name, OmitDisable, false, nil
+	}
+
+	if tagValue == "-" {
+		return "", OmitDisable, false, nil
 	}
 
 	tagParts := strings.Split(tagValue, StructTagSeparator)

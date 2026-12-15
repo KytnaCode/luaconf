@@ -570,9 +570,13 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 				continue
 			}
 
-			_, omit, _, err := ReadTag(field)
+			name, omit, _, err := ReadTag(field)
 			if err != nil {
 				return reflect.Value{}, err
+			}
+
+			if name == "" {
+				continue
 			}
 
 			if omit == OmitEmpty && IsEmpty(value) {
@@ -610,6 +614,10 @@ func (b *GopherBackend) luaToValue(luaVal lua.LValue, typ reflect.Type) (reflect
 				name, omit, _, err := ReadTag(field) // TODO: handle static.
 				if err != nil {
 					return reflect.Value{}, err
+				}
+
+				if name == "" {
+					continue
 				}
 
 				fieldNames[name] = fieldData{
@@ -845,6 +853,10 @@ func (b *GopherBackend) structToLuaClass(val reflect.Value, meta ValueMetadata) 
 			return nil, err
 		}
 
+		if name == "" {
+			continue
+		}
+
 		fieldNames[field.Name] = name
 
 		if omit == OmitEmpty && IsEmpty(value) {
@@ -1017,6 +1029,10 @@ func (b *GopherBackend) structToPlainTable(val reflect.Value, meta ValueMetadata
 		name, omit, _, err := ReadTag(field)
 		if err != nil {
 			return nil, err
+		}
+
+		if name == "" {
+			continue
 		}
 
 		if omit == OmitEmpty && IsEmpty(value) {
