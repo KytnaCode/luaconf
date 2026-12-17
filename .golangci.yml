@@ -77,6 +77,9 @@ linters:
 
         - pattern: ^s?log\..*$
           msg: Do not commit log statements.
+  exclusions:
+    paths:
+      - examples
 
 formatters:
   enable:
