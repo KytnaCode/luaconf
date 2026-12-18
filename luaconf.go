@@ -21,16 +21,16 @@ type Backend = backend.Backend
 type MethodExposer = backend.MethodExposer
 
 var (
-	_ MethodExposer = Methods()
-	_ MethodExposer = MethodsSkip()
-	_ MethodExposer = MethodsAll
-	_ MethodExposer = MethodAllEvenUnexportedInternalMethods
+	_ MethodExposer = Methods(SnakeCase)
+	_ MethodExposer = MethodsSkip(SnakeCase)
+	_ MethodExposer = MethodsAll(SnakeCase)
+	_ MethodExposer = MethodAllEvenUnexportedInternalMethods(SnakeCase)
 )
 
 // Methods is a [MethodExposer] that exposes methods with the given names.
 //
-// Exposed method names are converted to snake case.
-func Methods(names ...string) MethodExposer {
+// Exposed method names are converted to the given case.
+func Methods(casing CaseConverter, names ...string) MethodExposer {
 	nameMap := make(map[string]struct{}, len(names))
 
 	for _, name := range names {
@@ -41,7 +41,7 @@ func Methods(names ...string) MethodExposer {
 		_, ok := nameMap[meth.Name]
 
 		if ok {
-			return caseconv.Snake(meth.Name)
+			return casing(meth.Name)
 		}
 
 		return ""
@@ -50,8 +50,8 @@ func Methods(names ...string) MethodExposer {
 
 // MethodsSkip exposes all exported methods but those with the matching names.
 //
-// Exposed method names are converted to snake case.
-func MethodsSkip(names ...string) MethodExposer {
+// Exposed method names are converted to the given case.
+func MethodsSkip(casing CaseConverter, names ...string) MethodExposer {
 	nameMap := make(map[string]struct{}, len(names))
 
 	for _, name := range names {
@@ -66,28 +66,32 @@ func MethodsSkip(names ...string) MethodExposer {
 		_, ok := nameMap[meth.Name]
 
 		if !ok {
-			return caseconv.Snake(meth.Name)
+			return casing(meth.Name)
 		}
 
 		return ""
 	}
 }
 
-// MethodsAll exposes all exported methods with their names converted to snake case.
-func MethodsAll(_ *backend.ValueInfo, meth reflect.Method) string {
-	if meth.IsExported() {
-		return caseconv.Snake(meth.Name)
-	}
+// MethodsAll exposes all exported methods with their names converted to the given case.
+func MethodsAll(casing CaseConverter) MethodExposer {
+	return func(_ *backend.ValueInfo, meth reflect.Method) string {
+		if meth.IsExported() {
+			return casing(meth.Name)
+		}
 
-	return ""
+		return ""
+	}
 }
 
 // MethodAllEvenUnexportedInternalMethods exposes all methods, even unexported ones with their names converted to
-// snake case.
+// the given case.
 //
 // Not recommended.
-func MethodAllEvenUnexportedInternalMethods(_ *backend.ValueInfo, meth reflect.Method) string {
-	return caseconv.Snake(meth.Name)
+func MethodAllEvenUnexportedInternalMethods(casing caseconv.CaseConverter) MethodExposer {
+	return func(_ *backend.ValueInfo, meth reflect.Method) string {
+		return casing(meth.Name)
+	}
 }
 
 // Value represents a primitive non-slice and non-map value.
