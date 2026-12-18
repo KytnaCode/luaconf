@@ -408,10 +408,6 @@ func (b *GopherBackend) luaFuncFromGo(
 
 	fnTyp := fn.Type()
 
-	if fnTyp.IsVariadic() {
-		return nil, fmt.Errorf("variadic functions not implemented yet: %w", ErrNotImplemented) // TODO: implement variadics.
-	}
-
 	// Improve function checks to prevent runtime errors.
 
 	return func(l *lua.LState) int {
@@ -426,13 +422,26 @@ func (b *GopherBackend) luaFuncFromGo(
 			argsNum--
 		}
 
-		for i := range argsNum {
-			var arg reflect.Type
+		for i := range l.GetTop() {
+			inArg := i
 
 			if recv != nil {
-				arg = fnTyp.In(i + 1)
+				inArg++
+			}
+
+			var arg reflect.Type
+
+			if inArg > fnTyp.NumIn()-1 && !fnTyp.IsVariadic() {
+				l.ArgError(inArg+1, fmt.Sprintf("unexpected argument, function expects %v arguments", argsNum))
+			}
+
+			// If we are in the variadic part.
+			if fnTyp.IsVariadic() && inArg >= fnTyp.NumIn()-1 {
+				inArg = fnTyp.NumIn() - 1
+
+				arg = fnTyp.In(inArg).Elem()
 			} else {
-				arg = fnTyp.In(i)
+				arg = fnTyp.In(inArg)
 			}
 
 			argPtr := reflect.New(arg)

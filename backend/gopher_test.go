@@ -1121,3 +1121,53 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 		t.Errorf("expected age to be %v, got %v", expectedAge, myClass.Age)
 	}
 }
+
+func TestGopherBackendShouldSupportVariadicFunctions(t *testing.T) {
+	t.Parallel()
+
+	back := backend.Gopher()
+
+	greetAll := func(greeting string, names ...string) string {
+		return greeting + " " + strings.Join(names[:len(names)-2], ", ") + " and " + names[len(names)-1] + "!"
+	}
+
+	names := []string{"Arya", "Sam", "Jossh"}
+	greeting := "Hi"
+
+	expected := greetAll(greeting, names...)
+
+	err := back.Expose("greet_all", greetAll, nil)
+	if err != nil {
+		t.Fatalf("could not expose function: %v", err)
+	}
+
+	var got string
+
+	err = back.Expose("got", &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose result handle: %v", err)
+	}
+
+	var namesArgs string
+
+	for i, name := range names {
+		if i == len(names)-1 {
+			namesArgs += fmt.Sprintf("%q", name)
+
+			break
+		}
+
+		namesArgs += fmt.Sprintf("%q, ", name) //nolint:perfsprint // innefficient, but it's just a test.
+	}
+
+	mainFileContent := fmt.Sprintf(`got = greet_all(%q, %v)`, greeting, namesArgs)
+
+	err = back.Source(strings.NewReader(mainFileContent))
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if expected != got {
+		t.Errorf("expected result to be '%v', got '%v'", expected, got)
+	}
+}
