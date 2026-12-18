@@ -7,37 +7,6 @@ import (
 	"reflect"
 )
 
-// Struct tag data.
-const (
-	StructTagName      = "luaconf"
-	StructTagOmitZero  = "omitzero"
-	StructTagOmitEmpty = "omitempty"
-	StructTagStatic    = "static"
-	StructTagSeparator = ","
-)
-
-// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and
-// the name they will have.
-//
-// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name.
-// use meth. Name to keep it as is.
-type MethodExposer func(info *ValueInfo, meth reflect.Method) string
-
-// FieldTagOmit represents if a field is flagged with omitempty or omitzero.
-type FieldTagOmit int
-
-// Omit types.
-const (
-	// OmitDisable always include field.
-	OmitDisable FieldTagOmit = iota
-
-	// OmitZero behaves as `omitzero` in [encoding/json/v2].
-	OmitZero
-
-	// OmitEmpty behaves as `omityempty` in [encoding/json/v2].
-	OmitEmpty
-)
-
 var (
 	// ErrInvalidTag means luaconf struct tag is malformed.
 	ErrInvalidTag = errors.New("invalid struct tag")
@@ -52,6 +21,13 @@ var (
 	// ErrNotImplemented indicates a feature is not implemented in current backend yet.
 	ErrNotImplemented = errors.New("feature not implemented in this backend yet")
 )
+
+// MethodExposer takes a struct's [ValueInfo] and one of its method's data, it controls which methods are exposed and
+// the name they will have.
+//
+// If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name.
+// use meth. Name to keep it as is.
+type MethodExposer func(info *ValueInfo, meth reflect.Method) string
 
 // ExposeOptions is an internal backend options, you should only interact with it if you are developing a
 // custom [Backend].

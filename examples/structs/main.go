@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/kytnacode/luaconf"
-	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/backend/gopher"
 )
 
 //go:embed config.lua
@@ -49,7 +49,7 @@ func main() {
 	mainFile := strings.NewReader(mainFileContent)
 
 	// Create a new context.
-	c := luaconf.New(backend.Gopher())
+	c := luaconf.New(gopher.New())
 
 	var conf Config
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/kytnacode/luaconf"
-	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/backend/gopher"
 )
 
 //go:embed config.lua
@@ -53,7 +53,7 @@ func NewPerson(id uint, name string) *Person {
 func main() {
 	mainFile := strings.NewReader(mainFileContent)
 
-	c := luaconf.New(backend.Gopher())
+	c := luaconf.New(gopher.New())
 
 	c.ExposeFunc("greet", Greet)
 	c.ExposeFunc("greet_all", GreetAll)

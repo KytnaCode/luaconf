@@ -1,5 +1,5 @@
 //nolint:dupl // Explicitness over DRY.
-package backend_test
+package custom_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/backend/custom"
 )
 
 func TestExposeTree_ShouldSetValues(t *testing.T) {
@@ -36,19 +37,19 @@ func TestExposeTree_ShouldSetValues(t *testing.T) {
 
 			const path = "my_value"
 
-			tree := backend.NewExposeTree()
+			tree := custom.NewExposeTree()
 
-			err := tree.SetPath(backend.PathFromString(path), val, nil)
+			err := tree.SetPath(custom.PathFromString(path), val, nil)
 			if err != nil {
 				t.Fatalf("could not set value in path: %v", err)
 			}
 
-			got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+			got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 			if err != nil {
 				t.Fatalf("could not get node: %v", err)
 			}
 
-			gotValue, ok := got.(*backend.ExposeValueNode)
+			gotValue, ok := got.(*custom.ExposeValueNode)
 			if !ok {
 				t.Fatalf("expected node to be of type ExposeValueNode: %T", got)
 			}
@@ -87,19 +88,19 @@ func TestExposeTree_ShoulSetPointerValuesAsItsPointingElement(t *testing.T) {
 
 			const path = "my_value"
 
-			tree := backend.NewExposeTree()
+			tree := custom.NewExposeTree()
 
-			err := tree.SetPath(backend.PathFromString(path), val, nil)
+			err := tree.SetPath(custom.PathFromString(path), val, nil)
 			if err != nil {
 				t.Fatalf("could not set value in path: %v", err)
 			}
 
-			got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+			got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 			if err != nil {
 				t.Fatalf("could not get node: %v", err)
 			}
 
-			gotValue, ok := got.(*backend.ExposeValueNode)
+			gotValue, ok := got.(*custom.ExposeValueNode)
 			if !ok {
 				t.Fatalf("expected node to be of type ExposeValueNode: %T", got)
 			}
@@ -138,19 +139,19 @@ func TestExposeTree_ShouldSetNestedValues(t *testing.T) {
 
 			const path = "my.nested.value"
 
-			tree := backend.NewExposeTree()
+			tree := custom.NewExposeTree()
 
-			err := tree.SetPath(backend.PathFromString(path), val, nil)
+			err := tree.SetPath(custom.PathFromString(path), val, nil)
 			if err != nil {
 				t.Fatalf("could not set value in path: %v", err)
 			}
 
-			got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+			got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 			if err != nil {
 				t.Fatalf("could not get node: %v", err)
 			}
 
-			gotValue, ok := got.(*backend.ExposeValueNode)
+			gotValue, ok := got.(*custom.ExposeValueNode)
 			if !ok {
 				t.Fatalf("expected node to be of type ExposeValueNode: %T", got)
 			}
@@ -185,19 +186,19 @@ func TestExposeTree_ShouldSetStructs(t *testing.T) {
 
 	const path = "my_struct"
 
-	tree := backend.NewExposeTree()
+	tree := custom.NewExposeTree()
 
-	err := tree.SetPath(backend.PathFromString(path), val, nil)
+	err := tree.SetPath(custom.PathFromString(path), val, nil)
 	if err != nil {
 		t.Errorf("could not set value in path: %v", err)
 	}
 
-	got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+	got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 	if err != nil {
 		t.Fatalf("could not get node: %v", err)
 	}
 
-	gotTable, ok := got.(*backend.ExposeTableNode)
+	gotTable, ok := got.(*custom.ExposeTableNode)
 	if !ok {
 		t.Fatalf("expected node to be of type ExposeTableNode: %T", got)
 	}
@@ -212,9 +213,9 @@ func TestExposeTree_ShouldNotSetNotStructValuesToTables(t *testing.T) {
 
 	child := reflect.ValueOf(42)
 
-	path := backend.PathFromString("parent.child")
+	path := custom.PathFromString("parent.child")
 
-	tree := backend.NewExposeTree()
+	tree := custom.NewExposeTree()
 
 	err := tree.SetPath(path, child, nil)
 	if err != nil {
@@ -222,8 +223,8 @@ func TestExposeTree_ShouldNotSetNotStructValuesToTables(t *testing.T) {
 	}
 
 	err = tree.SetPath(path[:len(path)-1], reflect.ValueOf("not struct value"), nil)
-	if !errors.Is(err, backend.ErrInvalidValue) {
-		t.Errorf("expected error to be '%v': got '%v'", backend.ErrInvalidValue, err)
+	if !errors.Is(err, custom.ErrInvalidValue) {
+		t.Errorf("expected error to be '%v': got '%v'", custom.ErrInvalidValue, err)
 	}
 }
 
@@ -250,19 +251,19 @@ func TestExposeTree_ShouldSetNestedStructs(t *testing.T) {
 
 	const path = "my.nested.struct"
 
-	tree := backend.NewExposeTree()
+	tree := custom.NewExposeTree()
 
-	err := tree.SetPath(backend.PathFromString(path), val, nil)
+	err := tree.SetPath(custom.PathFromString(path), val, nil)
 	if err != nil {
 		t.Errorf("could not set value in path: %v", err)
 	}
 
-	got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+	got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 	if err != nil {
 		t.Fatalf("could not get node: %v", err)
 	}
 
-	gotTable, ok := got.(*backend.ExposeTableNode)
+	gotTable, ok := got.(*custom.ExposeTableNode)
 	if !ok {
 		t.Fatalf("expected node to be of type ExposeTableNode: %T", got)
 	}
@@ -283,21 +284,21 @@ func TestExposeTree_ShouldSetFunctions(t *testing.T) {
 
 	const path = "my_func"
 
-	tree := backend.NewExposeTree()
+	tree := custom.NewExposeTree()
 
-	err := tree.SetPath(backend.PathFromString(path), val, nil)
+	err := tree.SetPath(custom.PathFromString(path), val, nil)
 	if err != nil {
 		t.Errorf("could not set value in path: %v", err)
 	}
 
-	got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+	got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 	if err != nil {
 		t.Fatalf("could not get node: %v", err)
 	}
 
-	gotFunc, ok := got.(*backend.ExposeFunctionNode)
+	gotFunc, ok := got.(*custom.ExposeFunctionNode)
 	if !ok {
-		t.Fatalf("expected node to be of type %T: %T", backend.ExposeFunctionNode{}, got)
+		t.Fatalf("expected node to be of type %T: %T", custom.ExposeFunctionNode{}, got)
 	}
 
 	const name = "Luz Noceda"
@@ -322,21 +323,21 @@ func TestExposeTree_ShouldSetNestedFunctions(t *testing.T) {
 
 	const path = "my.nested.func"
 
-	tree := backend.NewExposeTree()
+	tree := custom.NewExposeTree()
 
-	err := tree.SetPath(backend.PathFromString(path), val, nil)
+	err := tree.SetPath(custom.PathFromString(path), val, nil)
 	if err != nil {
 		t.Errorf("could not set value in path: %v", err)
 	}
 
-	got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+	got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 	if err != nil {
 		t.Fatalf("could not get node: %v", err)
 	}
 
-	gotFunc, ok := got.(*backend.ExposeFunctionNode)
+	gotFunc, ok := got.(*custom.ExposeFunctionNode)
 	if !ok {
-		t.Fatalf("expected node to be of type %T: %T", backend.ExposeFunctionNode{}, got)
+		t.Fatalf("expected node to be of type %T: %T", custom.ExposeFunctionNode{}, got)
 	}
 
 	const name = "Luz Noceda"
@@ -387,14 +388,14 @@ func TestExposeTree_ShouldSetExposeOptions(t *testing.T) {
 				AsClass: true,
 			}
 
-			tree := backend.NewExposeTree()
+			tree := custom.NewExposeTree()
 
-			err := tree.SetPath(backend.PathFromString(path), val, opts)
+			err := tree.SetPath(custom.PathFromString(path), val, opts)
 			if err != nil {
 				t.Fatalf("could not set value in path: %v", err)
 			}
 
-			got, err := backend.NodeGetPath(tree, backend.PathFromString(path))
+			got, err := custom.NodeGetPath(tree, custom.PathFromString(path))
 			if err != nil {
 				t.Fatalf("could not get node: %v", err)
 			}
@@ -402,11 +403,11 @@ func TestExposeTree_ShouldSetExposeOptions(t *testing.T) {
 			var gotOpts *backend.ExposeOptions
 
 			switch g := got.(type) {
-			case *backend.ExposeTableNode:
+			case *custom.ExposeTableNode:
 				gotOpts = g.Options
-			case *backend.ExposeFunctionNode:
+			case *custom.ExposeFunctionNode:
 				gotOpts = g.Options
-			case *backend.ExposeValueNode:
+			case *custom.ExposeValueNode:
 				gotOpts = g.Options
 			default:
 				t.Fatalf("unexpected node type: %T", g)
