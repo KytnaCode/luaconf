@@ -1,9 +1,35 @@
-package backend
+package custom
 
 import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/kytnacode/luaconf/backend"
+)
+
+// Struct tag data.
+const (
+	StructTagName      = "luaconf"
+	StructTagOmitZero  = "omitzero"
+	StructTagOmitEmpty = "omitempty"
+	StructTagStatic    = "static"
+	StructTagSeparator = ","
+)
+
+// FieldTagOmit represents if a field is flagged with omitempty or omitzero.
+type FieldTagOmit int
+
+// Omit types.
+const (
+	// OmitDisable always include field.
+	OmitDisable FieldTagOmit = iota
+
+	// OmitZero behaves as `omitzero` in [encoding/json/v2].
+	OmitZero
+
+	// OmitEmpty behaves as `omityempty` in [encoding/json/v2].
+	OmitEmpty
 )
 
 // ReadTag reads luaconf struct tag and extract table key name (fallbacks to field's name) and if omitempty or
@@ -24,7 +50,7 @@ func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static 
 	tagParts := strings.Split(tagValue, StructTagSeparator)
 
 	if len(tagParts) < 1 || len(tagParts) > 3 {
-		return "", OmitDisable, false, fmt.Errorf("luaconf tag must have one to three components: %w", ErrInvalidTag)
+		return "", OmitDisable, false, fmt.Errorf("luaconf tag must have one to three components: %w", backend.ErrInvalidTag)
 	}
 
 	name = tagParts[0]
@@ -97,4 +123,28 @@ func IsHashable(val reflect.Value) bool {
 // to be a named struct.
 func FormatFieldName(parent reflect.Value, field reflect.StructField) string {
 	return fmt.Sprintf("%v.%v", parent.Type().Name(), field.Name)
+}
+
+// PointerInnerValue returns the innermost value of the given pointer value, if val is not a pointer returns val
+// untouched.
+func PointerInnerValue(val reflect.Value) (valE reflect.Value) {
+	for val.Kind() == reflect.Pointer {
+		if val.IsNil() {
+			val.Set(reflect.New(val.Type().Elem()))
+		}
+
+		val = val.Elem()
+	}
+
+	return val
+}
+
+// PointerInnerType returns the innermost type of the given pointer type, if type is not a pointer returns typ
+// untouched.
+func PointerInnerType(typ reflect.Type) (typE reflect.Type) {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+
+	return typ
 }

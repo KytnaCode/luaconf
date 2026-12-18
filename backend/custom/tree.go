@@ -1,9 +1,11 @@
-package backend
+package custom
 
 import (
 	"errors"
 	"fmt"
 	"reflect"
+
+	"github.com/kytnacode/luaconf/backend"
 )
 
 // ExposeNodeKind allows distinguishing between distinct [ExposeNode]'s. It MUST NOT be implemented by external
@@ -66,8 +68,10 @@ func (t *ExposeTree) Kind() ExposeNodeKind {
 // It returns [ErrNoRootNode] if called with an empty [Path]. Resolves pointer types to its pointing type (even with
 // multiple levels of indirection).
 //
+//	.
+//
 // Implements [ExposeNode].
-func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *ExposeOptions) error {
+func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *backend.ExposeOptions) error {
 	if len(path) == 0 {
 		return ErrNoRootNode
 	}
@@ -127,7 +131,7 @@ func NodeGetPath(node ExposeNode, path Path) (ExposeNode, error) {
 
 		return NodeGetPath(child, path[1:])
 	default:
-		return nil, ErrInvalidState
+		return nil, backend.ErrInvalidState
 	}
 }
 
@@ -138,7 +142,7 @@ type ExposeNode interface {
 	Kind() ExposeNodeKind
 
 	// SetPath sets a value at the given [Path]. Set itself value on called with an empty path.
-	SetPath(path Path, val reflect.Value, opts *ExposeOptions) error
+	SetPath(path Path, val reflect.Value, opts *backend.ExposeOptions) error
 }
 
 // ExposeTableNode is a [ExposeNode] representing a table. Should be created with [NewTableNode].
@@ -157,7 +161,7 @@ type ExposeTableNode struct {
 	Metamethods map[string]reflect.Value
 
 	// Options are [ExposeOptions] for this value.
-	Options *ExposeOptions
+	Options *backend.ExposeOptions
 }
 
 // NewTableNode creates a new [ExposeTableNode]. It should be used as the safe way to create a [ExposeTableNode].
@@ -182,7 +186,7 @@ func NewSliceNode(val reflect.Value) (*ExposeTableNode, error) {
 			return nil, err
 		}
 
-		err = elemNode.SetPath(EmptyPath(), elem, &ExposeOptions{Handle: false})
+		err = elemNode.SetPath(EmptyPath(), elem, &backend.ExposeOptions{Handle: false})
 		if err != nil {
 			return nil, err
 		}
@@ -210,7 +214,7 @@ func NewMapNode(val reflect.Value) (*ExposeTableNode, error) {
 			return nil, err
 		}
 
-		err = elemNode.SetPath(EmptyPath(), elem, &ExposeOptions{Handle: false})
+		err = elemNode.SetPath(EmptyPath(), elem, &backend.ExposeOptions{Handle: false})
 		if err != nil {
 			return nil, err
 		}
@@ -235,7 +239,7 @@ func (n *ExposeTableNode) Kind() ExposeNodeKind {
 // to its pointing type (even with multiple levels of indirection).
 //
 // Implements [ExposeNode].
-func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
+func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *backend.ExposeOptions) error {
 	if len(path) == 0 {
 		for val.Kind() == reflect.Pointer {
 			val = val.Elem()
@@ -300,7 +304,7 @@ type ExposeValueNode struct {
 	Value reflect.Value
 
 	// Options contains [ExposeOptions] for current value.
-	Options *ExposeOptions
+	Options *backend.ExposeOptions
 }
 
 // Kind returns [KindValue].
@@ -314,7 +318,7 @@ func (n *ExposeValueNode) Kind() ExposeNodeKind {
 // Resolves pointers with any levels of indirection.
 //
 // Implements [ExposeNode].
-func (n *ExposeValueNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
+func (n *ExposeValueNode) SetPath(path Path, val reflect.Value, opts *backend.ExposeOptions) error {
 	if len(path) != 0 {
 		return ErrNodeChildrenCannotBeSet
 	}
@@ -341,7 +345,7 @@ type ExposeFunctionNode struct {
 	Value reflect.Value
 
 	// Options are [ExposeOptions] for current value.
-	Options *ExposeOptions
+	Options *backend.ExposeOptions
 }
 
 // NewFunctionNode creates a new [ExposeFunctionNode]. This should be used as the safe way to create a
@@ -364,7 +368,7 @@ func (n *ExposeFunctionNode) Kind() ExposeNodeKind {
 // them. Resolves pointer types with any level of indirection.
 //
 // Implements [ExposeNode].
-func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *ExposeOptions) error {
+func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *backend.ExposeOptions) error {
 	if len(path) == 0 {
 		for val.Kind() == reflect.Pointer {
 			val = val.Elem()

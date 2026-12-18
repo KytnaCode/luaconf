@@ -1,4 +1,4 @@
-package backend_test
+package gopher_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"text/template"
 
 	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/backend/gopher"
 )
 
 type MyClass struct {
@@ -44,7 +45,7 @@ func marshal(t *testing.T, val any) string {
 func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		err := back.Close()
 		if err != nil {
@@ -149,7 +150,7 @@ func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {
 func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		err := back.Close()
 		if err != nil {
@@ -392,7 +393,7 @@ func TestGopherBackendShouldExposeSlices(t *testing.T) {
 func TestGopherBackendShouldExposeMaps(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		err := back.Close()
 		if err != nil {
@@ -632,7 +633,7 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	expectedName := greet(name)
 	expectedFloat := a * b
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		err := back.Close()
 		if err != nil {
@@ -687,7 +688,7 @@ func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
 
 	expectedResult := greet(name)
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		err := back.Close()
 		if err != nil {
@@ -728,7 +729,7 @@ func TestGopherBackendShouldAllowSetFunctionChildren(t *testing.T) {
 
 	expectedResult := greet(name)
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	var errs error
 
@@ -771,7 +772,7 @@ func TestGopherBackendShouldExposeStructs(t *testing.T) {
 		Recursive *MyStruct `luaconf:",omitempty"`
 	}
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		if err := back.Close(); err != nil {
 			t.Errorf("could not close backend: %v", err)
@@ -867,7 +868,7 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 		Recursive *MyStruct `luaconf:",omitempty"`
 	}
 
-	back := backend.Gopher()
+	back := gopher.New()
 	defer func() {
 		if err := back.Close(); err != nil {
 			t.Errorf("could not close backend: %v", err)
@@ -964,7 +965,7 @@ func TestGopherBackendShouldExposeStructsAsHandles(t *testing.T) {
 func TestGOpherBackendShouldExecuteLuaCode(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	const expected = 7
 
@@ -1013,7 +1014,7 @@ func MethodsExposeAll(_ *backend.ValueInfo, meth reflect.Method) string {
 func TestGopherBackendShouldExposeMethods(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	const expected = "Atsuko Kagari"
 
@@ -1060,7 +1061,7 @@ func (s *MyStructWithPointerMethods) Greet() string {
 func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	myStruct := &MyStructWithPointerMethods{
 		Name: "Luz Noceda",
@@ -1074,7 +1075,7 @@ func TestGopherBackendShouldNotExposePointerRecveingMethods(t *testing.T) {
 	mainFile := strings.NewReader("my_struct.Greet()")
 
 	err = back.Source(mainFile)
-	if !errors.Is(err, backend.ErrPointerMethodsNotSupported) {
+	if !errors.Is(err, gopher.ErrPointerMethodsNotSupported) {
 		t.Errorf("expected error to be ErrPointerMethodsNotSupported, got '%v'", err)
 	}
 }
@@ -1087,7 +1088,7 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 		expectedAge  = 15
 	)
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	myClass := MyClass{}
 
@@ -1125,7 +1126,7 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 func TestGopherBackendShouldSupportVariadicFunctions(t *testing.T) {
 	t.Parallel()
 
-	back := backend.Gopher()
+	back := gopher.New()
 
 	greetAll := func(greeting string, names ...string) string {
 		return greeting + " " + strings.Join(names[:len(names)-2], ", ") + " and " + names[len(names)-1] + "!"

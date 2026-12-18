@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/kytnacode/luaconf"
-	"github.com/kytnacode/luaconf/backend"
+	"github.com/kytnacode/luaconf/backend/gopher"
 )
 
 //go:embed config.lua
@@ -23,7 +23,7 @@ func main() {
 		myMap    map[string]string
 	)
 
-	c := luaconf.New(backend.Gopher())
+	c := luaconf.New(gopher.New())
 
 	c.ExposeVal("vals.my_int", &myInt)
 	c.ExposeVal("vals.my_float", &myFloat)
