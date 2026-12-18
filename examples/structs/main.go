@@ -54,7 +54,7 @@ func main() {
 	var conf Config
 
 	// Expose it to Lua. Don't forget to pass a pointer to your struct.
-	c.ExposeObj("config", &conf, luaconf.MethodsAll) // Use [luaconf.MethodsAll] to expose all exported methods in snake_case.
+	c.ExposeObj("config", &conf, luaconf.MethodsAll(luaconf.SnakeCase)) // Expose all exported methods in the given case.
 
 	// Source your Lua file.
 	err := c.Source(mainFile)
