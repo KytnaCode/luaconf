@@ -258,21 +258,24 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 		var table *lua.LTable
 
 		var (
-			methExposer   backend.MethodExposer
-			staticMethods map[string]reflect.Value
+			methExposer         backend.MethodExposer
+			staticMethods       reflect.Value
+			staticMethodExposer backend.MethodExposer
 		)
 
 		if n.Options != nil {
 			methExposer = n.Options.MethodExposer
 			staticMethods = n.Options.StaticMethods
+			staticMethodExposer = n.Options.StaticMethodExposer
 		} else {
-			staticMethods = make(map[string]reflect.Value)
+			staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
 		}
 
 		meta := backend.ValueMetadata{
-			MethodExposer: methExposer,
-			Depth:         len(path),
-			StaticMethods: staticMethods,
+			MethodExposer:       methExposer,
+			Depth:               len(path),
+			StaticMethods:       staticMethods,
+			StaticMethodExposer: staticMethodExposer,
 		}
 
 		if n.Value != nil && n.Value.Kind() == reflect.Struct { // If table has a value

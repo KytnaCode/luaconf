@@ -395,9 +395,95 @@ func TestContext_ExposeClassShouldReturnBackendErrors(t *testing.T) {
 		classInvalidTagErr     struct{}
 	)
 
-	c.ExposeClass(pathCustom, &classCustomErr, luaconf.MethodsAll(luaconf.SnakeCase))
-	c.ExposeClass(pathNotImplemented, &classNotImplementedErr, luaconf.MethodsAll(luaconf.SnakeCase))
-	c.ExposeClass(pathInvalidTag, &classInvalidTagErr, luaconf.MethodsAll(luaconf.SnakeCase))
+	c.ExposeClass(pathCustom, &classCustomErr, nil, luaconf.MethodsAll(luaconf.SnakeCase))
+	c.ExposeClass(pathNotImplemented, &classNotImplementedErr, nil, luaconf.MethodsAll(luaconf.SnakeCase))
+	c.ExposeClass(pathInvalidTag, &classInvalidTagErr, nil, luaconf.MethodsAll(luaconf.SnakeCase))
+
+	err := c.Source(mainReader)
+
+	errs, ok := errors.AsType[*luaconf.Errors](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", &luaconf.Errors{}, err)
+	}
+
+	if len(errs.Errors) != expectedErrorsNum {
+		t.Fatalf("expected %v errors, got %v: %v", expectedErrorsNum, len(errs.Errors), errs.Errors)
+	}
+
+	for _, err := range errs.Errors {
+		exposeErr, ok := errors.AsType[*luaconf.ExposeError](errs.Errors[0])
+		if !ok {
+			t.Errorf("expected error to be of type '%T', got '%v'", &luaconf.ExposeError{}, err)
+		}
+
+		switch exposeErr.Path {
+		case pathCustom:
+			if exposeErr.Kind != luaconf.ErrKindBackendError {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, expectedErr) {
+				t.Errorf("expected error to be '%v', got '%v'", expectedErr, exposeErr.Err)
+			}
+		case pathNotImplemented:
+			if exposeErr.Kind != luaconf.ErrKindNotImplemented {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindNotImplemented, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrNotImplemented) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrNotImplemented, exposeErr.Err)
+			}
+		case pathInvalidTag:
+			if exposeErr.Kind != luaconf.ErrKindInvalidTag {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindInvalidTag, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrInvalidTag) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrInvalidTag, exposeErr.Err)
+			}
+		default:
+			t.Errorf("unexpected error of kind '%v' at path '%v'", exposeErr.Kind, exposeErr.Path)
+		}
+	}
+}
+
+func TestContext_ExposeClassStaticShouldReturnBackendErrors(t *testing.T) {
+	t.Parallel()
+
+	const expectedErrorsNum = 3
+
+	const (
+		pathCustom         = "my.path"
+		pathNotImplemented = "not.implemented"
+		pathInvalidTag     = "invalid.tag"
+	)
+
+	mainReader := strings.NewReader("print(\"hello world\")")
+
+	expectedErr := errors.New("test error")
+
+	testBackend := &TestBackend{
+		exposeErrors: map[string]error{
+			pathCustom:         expectedErr,
+			pathNotImplemented: backend.ErrNotImplemented,
+			pathInvalidTag:     backend.ErrInvalidTag,
+		},
+	}
+
+	c := luaconf.New(testBackend)
+
+	var (
+		classCustomErr         struct{}
+		classNotImplementedErr struct{}
+		classInvalidTagErr     struct{}
+	)
+
+	methodExposer := luaconf.MethodsAll(luaconf.SnakeCase)
+	staticExposer := luaconf.MethodsAll(luaconf.PascalCase)
+
+	c.ExposeClassStatic(pathCustom, &classCustomErr, nil, methodExposer, staticExposer)
+	c.ExposeClassStatic(pathNotImplemented, &classNotImplementedErr, nil, methodExposer, staticExposer)
+	c.ExposeClassStatic(pathInvalidTag, &classInvalidTagErr, nil, methodExposer, staticExposer)
 
 	err := c.Source(mainReader)
 

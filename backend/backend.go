@@ -41,10 +41,11 @@ type MethodExposer func(info *ValueInfo, meth reflect.Method) string
 // ExposeOptions is an internal backend options, you should only interact with it if you are developing a
 // custom [Backend].
 type ExposeOptions struct {
-	AsClass       bool
-	Handle        bool
-	MethodExposer MethodExposer
-	StaticMethods map[string]reflect.Value
+	AsClass             bool
+	Handle              bool
+	MethodExposer       MethodExposer
+	StaticMethods       reflect.Value
+	StaticMethodExposer MethodExposer
 }
 
 // ValueInfo contains exposed value extra info.
@@ -61,8 +62,9 @@ type ValueInfo struct {
 type ValueMetadata struct {
 	ValueInfo
 
-	StaticMethods map[string]reflect.Value
-	MethodExposer MethodExposer
+	MethodExposer       MethodExposer
+	StaticMethods       reflect.Value
+	StaticMethodExposer MethodExposer
 }
 
 type luaExecutor interface {

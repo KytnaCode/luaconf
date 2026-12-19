@@ -222,10 +222,47 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 // ExposeClass exposes a Go struct as a Lua class (using metatables).
 //
 // TODO(docs): Add examples.
-func (ctx *Context) ExposeClass(path string, class any, methodExposer MethodExposer) {
+func (ctx *Context) ExposeClass(path string, class, static any, methodExposer MethodExposer) {
+	staticMethods := reflect.ValueOf(static)
+	if !staticMethods.IsValid() {
+		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
+	}
+
 	err := ctx.backend.Expose(path, class, &backend.ExposeOptions{
-		AsClass:       true,
-		MethodExposer: methodExposer,
+		AsClass:             true,
+		MethodExposer:       methodExposer,
+		StaticMethods:       staticMethods,
+		StaticMethodExposer: methodExposer,
+	})
+	if err != nil {
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, class, err))
+
+		return
+	}
+}
+
+// ExposeClassStatic exposes a Go struct as a Lua class (using metatables) using a different [MethodExposer] for
+// static and non-static methods, if your expose rule and naming conventions are the same for both use
+// [Context.ExposeClass] instead.
+//
+// TODO(docs): Add examples.
+func (ctx *Context) ExposeClassStatic(
+	path string,
+	class,
+	static any,
+	methodExposer,
+	staticMethodExposer MethodExposer,
+) {
+	staticMethods := reflect.ValueOf(static)
+	if !staticMethods.IsValid() {
+		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
+	}
+
+	err := ctx.backend.Expose(path, class, &backend.ExposeOptions{
+		AsClass:             true,
+		MethodExposer:       methodExposer,
+		StaticMethods:       staticMethods,
+		StaticMethodExposer: staticMethodExposer,
 	})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, class, err))

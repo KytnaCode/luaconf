@@ -46,6 +46,10 @@ func setupLuaClass(
 		meta.MethodExposer = defaultMethodExposer
 	}
 
+	if meta.StaticMethodExposer == nil {
+		meta.StaticMethodExposer = defaultMethodExposer
+	}
+
 	mt := c.state.NewTypeMetatable(typeName)
 	c.state.SetGlobal(typeName, mt)
 
@@ -206,17 +210,22 @@ func (d *classDefinition) classNewIndex() lua.LGFunction {
 }
 
 func (d *classDefinition) setupStaticMethods() error {
-	d.staticMethods = make(map[string]*lua.LFunction, len(d.meta.StaticMethods))
+	d.staticMethods = make(map[string]*lua.LFunction, d.meta.StaticMethods.NumMethod())
 
-	for name, staticMeth := range d.meta.StaticMethods {
-		luaFn, err := d.c.toLuaFunc(staticMeth, d.meta)
+	for meth, fn := range d.meta.StaticMethods.Methods() {
+		tableKey := d.meta.MethodExposer(&d.meta.ValueInfo, meth)
+		if tableKey == "" {
+			continue
+		}
+
+		luaFn, err := d.c.toLuaFunc(fn, d.meta)
 		if err != nil {
 			return err
 		}
 
-		d.staticMethods[name] = d.state.NewFunction(luaFn)
+		d.staticMethods[tableKey] = d.state.NewFunction(luaFn)
 
-		d.state.SetField(d.mt, name, d.state.NewFunction(luaFn))
+		d.state.SetField(d.mt, tableKey, d.state.NewFunction(luaFn))
 	}
 
 	return nil
