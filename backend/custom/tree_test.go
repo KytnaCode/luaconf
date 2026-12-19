@@ -423,3 +423,14 @@ func TestExposeTree_ShouldSetExposeOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestExposeTree_ShouldNotAllowRootValues(t *testing.T) {
+	t.Parallel()
+
+	tree := custom.NewExposeTree()
+
+	err := tree.SetPath(custom.PathFromString(""), reflect.ValueOf(42), nil)
+	if !errors.Is(err, custom.ErrNoRootNode) {
+		t.Fatalf("expected error to be '%v', got '%v'", custom.ErrNoRootNode, err)
+	}
+}
