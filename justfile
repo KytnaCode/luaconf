@@ -4,5 +4,5 @@ check:
     go test ./...
     go mod tidy
     find ./examples -mindepth 1 -type d -print0 \
-      | xargs -0 -I{} sh -c 'go run {} >/dev/null 2>&1 || echo "{} failed to execute" && exit 1' 
+      | xargs -0 -I{} sh -c 'go run {} >/dev/null 2>&1 || (echo "{} failed to execute" && exit 1)' 
     go tool govulncheck ./ ./backend/... ./internal/...
