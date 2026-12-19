@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path"
 	"reflect"
 	"strings"
 	"testing"
@@ -40,6 +42,85 @@ func marshal(t *testing.T, val any) string {
 	}
 
 	return string(got)
+}
+
+func TestGopherBackendShouldExecuteLuaStrings(t *testing.T) {
+	t.Parallel()
+
+	const expected = "hello world"
+
+	luaCode := fmt.Sprintf("result = \"%v\"", expected)
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
+
+	var result string
+
+	err := back.Expose("result", &result, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose result handle: %v", err)
+	}
+
+	err = back.DoString(luaCode)
+	if err != nil {
+		t.Fatalf("could not schedule Lua file: %v", err)
+	}
+
+	err = back.Source(strings.NewReader(""))
+	if err != nil {
+		t.Fatalf("could not source Lua configuration: %v", err)
+	}
+
+	if expected != result {
+		t.Errorf("expected result to be '%v', got '%v'", expected, result)
+	}
+}
+
+func TestGopherBackendShouldExecuteLuaFiles(t *testing.T) {
+	t.Parallel()
+
+	const expected = "hello world"
+
+	luaContent := fmt.Sprintf("result = \"%v\"", expected)
+
+	pth := path.Join(t.TempDir(), "file.lua")
+
+	err := os.WriteFile(pth, []byte(luaContent), 0o400)
+	if err != nil {
+		t.Fatalf("could not write test file: %v", err)
+	}
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
+
+	var result string
+
+	err = back.Expose("result", &result, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose result handle: %v", err)
+	}
+
+	err = back.DoFile(pth)
+	if err != nil {
+		t.Fatalf("could not schedule Lua file: %v", err)
+	}
+
+	err = back.Source(strings.NewReader(""))
+	if err != nil {
+		t.Fatalf("could not source Lua configuration: %v", err)
+	}
+
+	if expected != result {
+		t.Errorf("expected result to be '%v', got '%v'", expected, result)
+	}
 }
 
 func TestGopherBackendShouldSourcePrimitiveValues(t *testing.T) {

@@ -11,6 +11,9 @@ import (
 	"github.com/yuin/gopher-lua"
 )
 
+// scheduler preallocated capacity. TODO: choose a sensible default.
+const schedulerCap = 0
+
 var (
 	// ErrLuaFunctionToGoConversion is returned if trying to convert a Lua function to a Go function.
 	ErrLuaFunctionToGoConversion = errors.New("could not convert a Lua function into a Go one")
@@ -30,7 +33,7 @@ var (
 type Backend struct {
 	state      *lua.LState
 	exposeTree *custom.ExposeTree // Exposed Go objects.
-	luaTasks   []string           // Scheduled lua code.
+	scheduler  *custom.Scheduler
 	converter  *converter
 
 	// Handles are pointers exposed from Go, they should have their values updated after source Lua config.
@@ -71,8 +74,8 @@ func New(opts ...Option) *Backend {
 	return &Backend{
 		state:      L,
 		exposeTree: custom.NewExposeTree(),
+		scheduler:  custom.NewScheduler(schedulerCap),
 		handles:    make(map[string]any),
-		luaTasks:   make([]string, 0, 4),
 		converter:  newConverter(L, make(map[reflect.Type]struct{})),
 	}
 }
@@ -90,7 +93,16 @@ func (b *Backend) Close() error {
 //
 // TODO(docs): Improve docs.
 func (b *Backend) DoString(luaCode string) error {
-	b.luaTasks = append(b.luaTasks, luaCode)
+	b.scheduler.ScheduleString(luaCode)
+
+	return nil
+}
+
+// DoFile schedules a Lua file to be executed before sourcing configuration.
+//
+// TODO(docs): Improve docs.
+func (b *Backend) DoFile(path string) error {
+	b.scheduler.ScheduleFile(path)
 
 	return nil
 }
@@ -134,8 +146,18 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		return fmt.Errorf("errors while exposing Go code: %w", errs)
 	}
 
-	for _, task := range b.luaTasks {
-		errs = errors.Join(errs, b.state.DoString(task))
+	for _, task := range b.scheduler.Tasks {
+		switch t := task.(type) {
+		case custom.LuaTaskString:
+			errs = errors.Join(errs, b.state.DoString(string(t)))
+		case custom.LuaTaskFile:
+			errs = errors.Join(errs, b.state.DoFile(string(t)))
+		default:
+			errs = errors.Join(
+				errs,
+				fmt.Errorf("a task of a not supported kind '%v' was scheduled: %w", t.Kind(), backend.ErrInvalidState),
+			)
+		}
 	}
 
 	if errs != nil {
