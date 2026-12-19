@@ -24,6 +24,9 @@ var (
 
 	// ErrClassNotPathChildren is returned if trying to set by path a value that would be a descendant of a class.
 	ErrClassNotPathChildren = errors.New("classes cannot have children set by path")
+
+	// ErrStaticMustBeAStruct is returned when a class's static object is not of type struct.
+	ErrStaticMustBeAStruct = errors.New("static object must be a struct")
 )
 
 // Backend is a pure Go [Backend] based on [Gopher Lua].
@@ -110,8 +113,14 @@ func (b *Backend) DoFile(path string) error {
 
 // Expose exposes a value at the given path. Implements [Backend].
 func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) error {
-	if opts != nil && opts.Handle {
-		b.handles[path] = val
+	if opts != nil {
+		if opts.Handle {
+			b.handles[path] = val
+		}
+
+		if opts.Static.IsValid() && custom.PointerInnerType(opts.Static.Type()).Kind() != reflect.Struct {
+			return ErrStaticMustBeAStruct
+		}
 	}
 
 	reflectVal := reflect.ValueOf(val)
@@ -220,7 +229,7 @@ func (b *Backend) validateStruct(val reflect.Value) error {
 			continue
 		}
 
-		_, _, _, err := custom.ReadTag(field)
+		_, _, err := custom.ReadTag(field)
 		if err != nil {
 			return err
 		}
@@ -265,7 +274,7 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 
 		if n.Options != nil {
 			methExposer = n.Options.MethodExposer
-			staticMethods = n.Options.StaticMethods
+			staticMethods = n.Options.Static
 			staticMethodExposer = n.Options.StaticMethodExposer
 		} else {
 			staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())

@@ -44,7 +44,7 @@ type ExposeOptions struct {
 	AsClass             bool
 	Handle              bool
 	MethodExposer       MethodExposer
-	StaticMethods       reflect.Value
+	Static              reflect.Value
 	StaticMethodExposer MethodExposer
 }
 
