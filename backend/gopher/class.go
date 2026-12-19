@@ -19,7 +19,8 @@ type classDefinition struct {
 	mt            *lua.LTable               // class metatable.
 	staticMethods map[string]*lua.LFunction // Map of static methods.
 	methods       map[string]*lua.LFunction // Map of methods.
-	fields        map[string]string         // Map of field names, field final names indexed by its name in Go struct.
+	toLuaFields   map[string]string         // Map of field names, field final names indexed by its name in Go struct.
+	toGoFields    map[string]string         // Map of field names, Go field names indexed by its final name in Lua table.
 	staticFields  map[string]string         // Map of static fields, field final names indexed by its name in Go struct.
 	meta          backend.ValueMetadata     // class' meta.
 }
@@ -64,7 +65,7 @@ func setupLuaClass(
 		res:           res,
 		value:         &val,
 		staticMethods: nil,
-		fields:        nil,
+		toLuaFields:   nil,
 		meta:          meta,
 		state:         state,
 		c:             c,
@@ -87,7 +88,8 @@ func setupLuaClass(
 }
 
 func (d *classDefinition) setupFields() error {
-	d.fields = make(map[string]string, d.value.NumField())
+	d.toLuaFields = make(map[string]string, d.value.NumField())
+	d.toGoFields = make(map[string]string, d.value.NumField())
 
 	for field, value := range d.value.Fields() {
 		if !field.IsExported() {
@@ -103,7 +105,8 @@ func (d *classDefinition) setupFields() error {
 			continue
 		}
 
-		d.fields[field.Name] = name
+		d.toLuaFields[field.Name] = name
+		d.toGoFields[name] = field.Name
 
 		if omit == custom.OmitEmpty && custom.IsEmpty(value) {
 			continue
@@ -183,10 +186,10 @@ func (d *classDefinition) classIndex() lua.LGFunction {
 		class := l.CheckUserData(1)
 		key := l.CheckString(2)
 
-		fieldName := d.fields[key]
+		fieldName := d.toLuaFields[key]
 
 		udValue := reflect.ValueOf(class.Value)
-		if udValue.IsZero() {
+		if !udValue.IsValid() {
 			l.Error(lua.LString("invalid user defined type"), 2)
 		}
 
@@ -236,17 +239,32 @@ func (d *classDefinition) classNewIndex() lua.LGFunction {
 		key := l.CheckString(2)
 		val := l.Get(3)
 
-		fields, ok := class.Value.(map[string]*lua.LValue)
-		if !ok {
+		fieldName := d.toGoFields[key]
+
+		udValue := reflect.ValueOf(class.Value)
+		if !udValue.IsValid() {
 			l.Error(lua.LString("invalid user defined type"), 2)
 		}
 
-		field, ok := fields[key]
-		if ok {
-			*field = val
-		} else {
-			fields[key] = &val
+		udValue = custom.PointerInnerValue(udValue)
+
+		_, found := udValue.Type().FieldByName(fieldName)
+		if found {
+			fieldVal := udValue.FieldByName(fieldName)
+
+			fieldE := custom.PointerInnerValue(fieldVal)
+
+			goVal, err := d.c.toGo(val, fieldE.Type())
+			if err != nil {
+				l.ArgError(3, "could not convert parse Lua value")
+			}
+
+			fieldVal.Set(goVal)
+
+			return 0
 		}
+
+		class.Env.RawSetString(key, val)
 
 		return 0
 	}

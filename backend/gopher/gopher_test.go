@@ -1189,7 +1189,9 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 	mainFileContent := `
 	my_class = MyClass.new(MyClass.new_name, 0)
 
-	my_class.set_name_and_age(my_class.name, %v)
+	my_class.set_name_and_age(my_class.name, 99)
+
+	my_class.age = %v
 	`
 
 	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, expectedAge))
