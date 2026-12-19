@@ -22,23 +22,14 @@ const (
 )
 
 var (
-	// ErrUnsupportedType is returned when a type is not supported to be exposed to Lua.
-	ErrUnsupportedType = errors.New("unsupported type")
-
 	// ErrNodeChildrenCannotBeSet is returned when trying to set a child value to a type that not allows children.
 	ErrNodeChildrenCannotBeSet = errors.New("children not supported")
 
 	// ErrNodeChildrenCannotBeGet is returned when trying to get a child value from a type that not allows children.
 	ErrNodeChildrenCannotBeGet = errors.New("node cannot have children")
 
-	// ErrNoRootNode is returned when trying to assign a value to root node.
-	ErrNoRootNode = errors.New("could not assign a value to root path")
-
 	// ErrNodeNotFound is returned when node accessed by path is not found.
 	ErrNodeNotFound = errors.New("node not found")
-
-	// ErrInvalidValue is returned if trying to assign a not valid value to a table or value node.
-	ErrInvalidValue = errors.New("invalid value")
 )
 
 // ExposeTree contains data exposed from Go as reflect values. It shouldn't be created manually but by [NewExposeTree].
@@ -73,7 +64,7 @@ func (t *ExposeTree) Kind() ExposeNodeKind {
 // Implements [ExposeNode].
 func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *backend.ExposeOptions) error {
 	if len(path) == 0 {
-		return ErrNoRootNode
+		return backend.ErrNoRootNode
 	}
 
 	_, ok := t.Nodes[path[0]]
@@ -246,7 +237,7 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *backend.Ex
 		}
 
 		if !IsTable(val.Kind()) {
-			return fmt.Errorf("expected a table: %w", ErrInvalidValue)
+			return fmt.Errorf("expected a table: %w", backend.ErrInvalidValue)
 		}
 
 		n.Value = &val
@@ -294,7 +285,7 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 			return &ExposeValueNode{}, nil
 		}
 
-		return nil, fmt.Errorf("could not expose value of type '%v': %w", val.Kind(), ErrUnsupportedType)
+		return nil, fmt.Errorf("could not expose value of type '%v': %w", val.Kind(), backend.ErrUnsupportedType)
 	}
 }
 
@@ -375,7 +366,7 @@ func (n *ExposeFunctionNode) SetPath(path Path, val reflect.Value, opts *backend
 		}
 
 		if val.Kind() != reflect.Func {
-			return fmt.Errorf("expected a function: %w", ErrInvalidValue)
+			return fmt.Errorf("expected a function: %w", backend.ErrInvalidValue)
 		}
 
 		n.Value = val

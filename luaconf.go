@@ -135,7 +135,7 @@ func (ctx *Context) Close() error {
 func (ctx *Context) DoString(luaCode string) {
 	err := ctx.backend.DoString(luaCode)
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, err)
 
 		return
 	}
@@ -153,7 +153,7 @@ func (ctx *Context) DoFile(path string) {
 	if ok {
 		err := fileExecutor.DoFile(path)
 		if err != nil {
-			ctx.errors.errs = append(ctx.errors.errs, err)
+			ctx.errors.Errors = append(ctx.errors.Errors, err)
 		}
 
 		return
@@ -161,7 +161,7 @@ func (ctx *Context) DoFile(path string) {
 
 	content, err := os.ReadFile(path) //nolint:gosec // caller is responsible to validate and sanitize the given path.
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, fmt.Errorf("could not read Lua file '%v': %w", path, err))
+		ctx.errors.Errors = append(ctx.errors.Errors, fmt.Errorf("could not read Lua file '%v': %w", path, err))
 
 		return
 	}
@@ -179,7 +179,7 @@ func (ctx *Context) DoReader(reader io.Reader) {
 	if ok {
 		err := readerExecutor.DoReader(reader)
 		if err != nil {
-			ctx.errors.errs = append(ctx.errors.errs, err)
+			ctx.errors.Errors = append(ctx.errors.Errors, err)
 		}
 
 		return
@@ -187,7 +187,7 @@ func (ctx *Context) DoReader(reader io.Reader) {
 
 	content, err := io.ReadAll(reader)
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, fmt.Errorf("could not read Lua from reader: %w", err))
+		ctx.errors.Errors = append(ctx.errors.Errors, fmt.Errorf("could not read Lua from reader: %w", err))
 
 		return
 	}
@@ -202,7 +202,7 @@ func (ctx *Context) DoReader(reader io.Reader) {
 func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer) {
 	reflectVal := reflect.ValueOf(obj)
 	if reflectVal.Kind() != reflect.Pointer {
-		ctx.errors.errs = append(ctx.errors.errs, newExposeErr(path, obj, ErrKindExpectedPointer))
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, obj, ErrKindExpectedPointer, nil))
 
 		return
 	}
@@ -213,7 +213,7 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 		MethodExposer: methodExposer,
 	})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, obj, err))
 
 		return
 	}
@@ -228,7 +228,7 @@ func (ctx *Context) ExposeClass(path string, class any, methodExposer MethodExpo
 		MethodExposer: methodExposer,
 	})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, class, err))
 
 		return
 	}
@@ -240,7 +240,7 @@ func (ctx *Context) ExposeClass(path string, class any, methodExposer MethodExpo
 func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
 
 		return
 	}
@@ -252,7 +252,7 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer MethodExposer) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
 
 		return
 	}
@@ -264,7 +264,7 @@ func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer Meth
 func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer MethodExposer) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
 
 		return
 	}
@@ -276,7 +276,7 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer
 func (ctx *Context) ExposeConst(path string, val any) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: false})
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
 
 		return
 	}
@@ -288,14 +288,14 @@ func (ctx *Context) ExposeConst(path string, val any) {
 func (ctx *Context) ExposeFunc(path string, fn any) {
 	reflectVal := reflect.ValueOf(fn)
 	if reflectVal.Kind() != reflect.Func {
-		ctx.errors.errs = append(ctx.errors.errs, newExposeErr(path, fn, ErrKindExpectedFunction))
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, fn, ErrKindExpectedFunction, nil))
 
 		return
 	}
 
 	err := ctx.backend.Expose(path, fn, nil)
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, fn, err))
 
 		return
 	}
@@ -307,10 +307,10 @@ func (ctx *Context) ExposeFunc(path string, fn any) {
 func (ctx *Context) Source(mainFile io.Reader) error {
 	err := ctx.backend.Source(mainFile)
 	if err != nil {
-		ctx.errors.errs = append(ctx.errors.errs, err)
+		ctx.errors.Errors = append(ctx.errors.Errors, err)
 	}
 
-	if len(ctx.errors.errs) != 0 {
+	if len(ctx.errors.Errors) != 0 {
 		return &ctx.errors
 	}
 
