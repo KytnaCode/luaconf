@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path"
 	"strings"
 	"testing"
 
@@ -13,13 +15,23 @@ import (
 )
 
 type TestBackend struct {
-	doErrors     map[string]error
-	exposeErrors map[string]error
-	sourceError  error
+	doStrErrors    map[string]error
+	doFileErrors   map[string]error
+	doReaderErrors map[io.Reader]error
+	exposeErrors   map[string]error
+	sourceError    error
 }
 
 func (b *TestBackend) DoString(luaCode string) error {
-	return b.doErrors[luaCode]
+	return b.doStrErrors[luaCode]
+}
+
+func (b *TestBackend) DoFile(path string) error {
+	return b.doFileErrors[path]
+}
+
+func (b *TestBackend) DoReader(r io.Reader) error {
+	return b.doReaderErrors[r]
 }
 
 func (b *TestBackend) Expose(path string, _ any, _ *backend.ExposeOptions) error {
@@ -28,6 +40,22 @@ func (b *TestBackend) Expose(path string, _ any, _ *backend.ExposeOptions) error
 
 func (b *TestBackend) Source(_ io.Reader) error {
 	return b.sourceError
+}
+
+type TestBackendWithoutCustomExecutors struct {
+	Inner *TestBackend
+}
+
+func (b *TestBackendWithoutCustomExecutors) DoString(luaCode string) error {
+	return b.Inner.DoString(luaCode)
+}
+
+func (b *TestBackendWithoutCustomExecutors) Expose(path string, val any, opts *backend.ExposeOptions) error {
+	return b.Inner.Expose(path, val, opts)
+}
+
+func (b *TestBackendWithoutCustomExecutors) Source(r io.Reader) error {
+	return b.Inner.Source(r)
 }
 
 func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
@@ -73,7 +101,7 @@ func convertSlice[T luaconf.Value](in []any) *[]T {
 	return &out
 }
 
-func TestContext_DoShouldReturnBackendErrors(t *testing.T) {
+func TestContext_DoStringShouldReturnBackendErrors(t *testing.T) {
 	t.Parallel()
 
 	luaCode := "local hello = \"world\""
@@ -83,12 +111,144 @@ func TestContext_DoShouldReturnBackendErrors(t *testing.T) {
 	expectedErr := errors.New("test error")
 
 	testBackend := &TestBackend{
-		doErrors: map[string]error{luaCode: expectedErr},
+		doStrErrors: map[string]error{luaCode: expectedErr},
 	}
 
 	c := luaconf.New(testBackend)
 
 	c.DoString(luaCode)
+
+	err := c.Source(mainReader)
+	if err == nil {
+		t.Error("expected a non-nil error")
+	}
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	}
+}
+
+func TestContext_DoFileShouldReturnBackendErrors(t *testing.T) {
+	t.Parallel()
+
+	luaCode := "local hello = \"world\""
+
+	pth := path.Join(t.TempDir(), "file.lua")
+
+	err := os.WriteFile(pth, []byte(luaCode), os.ModeAppend)
+	if err != nil {
+		t.Fatalf("could not write test file: %v", err)
+	}
+
+	mainReader := strings.NewReader("print(hello)")
+
+	expectedErr := errors.New("test error")
+
+	testBackend := &TestBackend{
+		doFileErrors: map[string]error{pth: expectedErr},
+	}
+
+	c := luaconf.New(testBackend)
+
+	c.DoFile(pth)
+
+	err = c.Source(mainReader)
+	if err == nil {
+		t.Error("expected a non-nil error")
+	}
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	}
+}
+
+func TestContext_DoFileShouldUseFallbackImplementation(t *testing.T) {
+	t.Parallel()
+
+	luaCode := "local hello = \"world\""
+
+	pth := path.Join(t.TempDir(), "file.lua")
+
+	err := os.WriteFile(pth, []byte(luaCode), 0o400)
+	if err != nil {
+		t.Fatalf("could not write test file: %v", err)
+	}
+
+	mainReader := strings.NewReader("print(hello)")
+
+	expectedErr := errors.New("test error")
+
+	testBackend := &TestBackendWithoutCustomExecutors{
+		Inner: &TestBackend{
+			// As we not expose a `DoFile` method, Context will call our `DoString` method, so use `doStrErrors`
+			// instead of `doFileErrors`.
+			doStrErrors: map[string]error{luaCode: expectedErr},
+		},
+	}
+
+	c := luaconf.New(testBackend)
+
+	c.DoFile(pth)
+
+	err = c.Source(mainReader)
+	if err == nil {
+		t.Error("expected a non-nil error")
+	}
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	}
+}
+
+func TestContext_DoReaderShouldReturnBackendErrors(t *testing.T) {
+	t.Parallel()
+
+	luaReader := strings.NewReader("local hello = \"world\"")
+
+	mainReader := strings.NewReader("print(hello)")
+
+	expectedErr := errors.New("test error")
+
+	testBackend := &TestBackend{
+		doReaderErrors: map[io.Reader]error{luaReader: expectedErr},
+	}
+
+	c := luaconf.New(testBackend)
+
+	c.DoReader(luaReader)
+
+	err := c.Source(mainReader)
+	if err == nil {
+		t.Error("expected a non-nil error")
+	}
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	}
+}
+
+func TestContext_DoReaderShouldUseFallbackImplementation(t *testing.T) {
+	t.Parallel()
+
+	luaCode := "local hello = \"world\""
+
+	luaReader := strings.NewReader(luaCode)
+
+	mainReader := strings.NewReader("print(hello)")
+
+	expectedErr := errors.New("test error")
+
+	testBackend := &TestBackendWithoutCustomExecutors{
+		Inner: &TestBackend{
+			// As we not expose a `DoReader` method, Context will call our `DoString` method, so use `doStrErrors`
+			// instead of `doReaderErrors`.
+			doStrErrors: map[string]error{luaCode: expectedErr},
+		},
+	}
+
+	c := luaconf.New(testBackend)
+
+	c.DoReader(luaReader)
 
 	err := c.Source(mainReader)
 	if err == nil {

@@ -4,6 +4,7 @@ package luaconf
 import (
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 
 	"github.com/kytnacode/luaconf/backend"
@@ -138,6 +139,60 @@ func (ctx *Context) DoString(luaCode string) {
 
 		return
 	}
+}
+
+// DoFile schedules a Lua file for executing. DoFile DOES NOT validate nor sanitizes the path, if you are going to
+// dynamically build paths or execute arbitrary user files, do validation before call this method.
+//
+// If underlying backend implements [backend.FileExecutor] its `DoFile`
+// method will be used, as a fallback, file will be read and its content will be passed to `DoString`.
+//
+// TODO(docs): Add examples.
+func (ctx *Context) DoFile(path string) {
+	fileExecutor, ok := ctx.backend.(backend.FileExecutor)
+	if ok {
+		err := fileExecutor.DoFile(path)
+		if err != nil {
+			ctx.errors.errs = append(ctx.errors.errs, err)
+		}
+
+		return
+	}
+
+	content, err := os.ReadFile(path) //nolint:gosec // caller is responsible to validate and sanitize the given path.
+	if err != nil {
+		ctx.errors.errs = append(ctx.errors.errs, fmt.Errorf("could not read Lua file '%v': %w", path, err))
+
+		return
+	}
+
+	ctx.DoString(string(content))
+}
+
+// DoReader schedules Lua code from an [io.Reader] for executing, reader will not be consumed until `Source` call.
+// If underlying backend implements [backend.ReaderExecutor] it will use its `DoReader` method, as a fallback
+// it will read the contents of the reader until EOF and pass them to `DoString`.
+//
+// TODO(docs): Add examples.
+func (ctx *Context) DoReader(reader io.Reader) {
+	readerExecutor, ok := ctx.backend.(backend.ReaderExecutor)
+	if ok {
+		err := readerExecutor.DoReader(reader)
+		if err != nil {
+			ctx.errors.errs = append(ctx.errors.errs, err)
+		}
+
+		return
+	}
+
+	content, err := io.ReadAll(reader)
+	if err != nil {
+		ctx.errors.errs = append(ctx.errors.errs, fmt.Errorf("could not read Lua from reader: %w", err))
+
+		return
+	}
+
+	ctx.DoString(string(content))
 }
 
 // ExposeObj exposes a Go struct as a plain Lua table, obj must be a pointer, once [Context.Source] called it will
