@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 
 	"github.com/kytnacode/luaconf/backend"
 	"github.com/kytnacode/luaconf/backend/custom"
@@ -311,7 +312,14 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 
 		// Children may override struct fields.
 		for segment, child := range n.Children {
-			c, err := b.exposeNode(path[1:], child)
+			childPath := path
+
+			if strSegment, ok := segment.(string); ok {
+				childPath = slices.Clone(path)
+				childPath = append(childPath, strSegment)
+			}
+
+			c, err := b.exposeNode(childPath, child)
 			if err != nil {
 				return nil, err
 			}
