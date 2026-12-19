@@ -1,4 +1,4 @@
-//nolint:err113 // Allow dynamic errors on tests.
+//nolint:err113,dupl // err113: Allow dynamic errors on tests. dupl: Prefer explictness over DRY in tests.
 package luaconf_test
 
 import (
@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -58,47 +59,37 @@ func (b *TestBackendWithoutCustomExecutors) Source(r io.Reader) error {
 	return b.Inner.Source(r)
 }
 
-func exposeSlicce(t *testing.T, c *luaconf.Context, path string, slice []any) {
+func exposeSlice(t *testing.T, c *luaconf.Context, path string, slice reflect.Value) {
 	t.Helper()
 
-	if len(slice) == 0 {
+	if slice.Elem().Len() == 0 {
 		c.ExposeSlice(path, &[]int{}, nil)
 
 		return
 	}
 
-	switch slice[0].(type) {
-	case bool:
-		c.ExposeSlice(path, convertSlice[bool](slice), nil)
-	case int:
-		c.ExposeSlice(path, convertSlice[int](slice), nil)
-	case int64:
-		c.ExposeSlice(path, convertSlice[int64](slice), nil)
-	case int32:
-		c.ExposeSlice(path, convertSlice[int32](slice), nil)
-	case int16:
-		c.ExposeSlice(path, convertSlice[int16](slice), nil)
-	case int8:
-		c.ExposeSlice(path, convertSlice[int8](slice), nil)
-	case float64:
-		c.ExposeSlice(path, convertSlice[float64](slice), nil)
-	case float32:
-		c.ExposeSlice(path, convertSlice[float32](slice), nil)
-	case string:
-		c.ExposeSlice(path, convertSlice[string](slice), nil)
+	switch slice.Type().Elem().Elem().Kind() {
+	case reflect.Bool:
+		c.ExposeSlice(path, slice.Interface().(*[]bool), nil)
+	case reflect.Int:
+		c.ExposeSlice(path, slice.Interface().(*[]int), nil)
+	case reflect.Int64:
+		c.ExposeSlice(path, slice.Interface().(*[]int64), nil)
+	case reflect.Int32:
+		c.ExposeSlice(path, slice.Interface().(*[]int32), nil)
+	case reflect.Int16:
+		c.ExposeSlice(path, slice.Interface().(*[]int16), nil)
+	case reflect.Int8:
+		c.ExposeSlice(path, slice.Interface().(*[]int8), nil)
+	case reflect.Float64:
+		c.ExposeSlice(path, slice.Interface().(*[]float64), nil)
+	case reflect.Float32:
+		c.ExposeSlice(path, slice.Interface().(*[]float32), nil)
+	case reflect.String:
+		c.ExposeSlice(path, slice.Interface().(*[]string), nil)
 	default:
-		t.Fatalf("unsupported slice type: %T", slice)
+		t.Fatalf("unsupported slice type: %v", slice.Type())
 	}
-}
-
-func convertSlice[T luaconf.Value](in []any) *[]T {
-	out := make([]T, 0, len(in))
-
-	for _, value := range in {
-		out = append(out, value.(T))
-	}
-
-	return &out
 }
 
 func TestContext_DoStringShouldReturnBackendErrors(t *testing.T) {
@@ -263,7 +254,13 @@ func TestContext_DoReaderShouldUseFallbackImplementation(t *testing.T) {
 func TestContext_ExposeObjShouldReturnBackendErrors(t *testing.T) {
 	t.Parallel()
 
-	const path = "my.path"
+	const expectedErrorsNum = 3
+
+	const (
+		pathCustom         = "my.path"
+		pathNotImplemented = "not.implemented"
+		pathInvalidTag     = "invalid.tag"
+	)
 
 	mainReader := strings.NewReader("print(\"hello world\")")
 
@@ -271,23 +268,69 @@ func TestContext_ExposeObjShouldReturnBackendErrors(t *testing.T) {
 
 	testBackend := &TestBackend{
 		exposeErrors: map[string]error{
-			path: expectedErr,
+			pathCustom:         expectedErr,
+			pathNotImplemented: backend.ErrNotImplemented,
+			pathInvalidTag:     backend.ErrInvalidTag,
 		},
 	}
 
 	c := luaconf.New(testBackend)
 
-	var myObj struct{}
+	var (
+		objCustomErr         struct{}
+		objNotImplementedErr struct{}
+		objInvalidTagErr     struct{}
+	)
 
-	c.ExposeObj(path, &myObj, nil)
+	c.ExposeObj(pathCustom, &objCustomErr, nil)
+	c.ExposeObj(pathNotImplemented, &objNotImplementedErr, nil)
+	c.ExposeObj(pathInvalidTag, &objInvalidTagErr, nil)
 
 	err := c.Source(mainReader)
-	if err == nil {
-		t.Error("expected a non-nil error")
+
+	errs, ok := errors.AsType[*luaconf.Errors](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", &luaconf.Errors{}, err)
 	}
 
-	if !errors.Is(err, expectedErr) {
-		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	if len(errs.Errors) != expectedErrorsNum {
+		t.Fatalf("expected %v errors, got %v: %v", expectedErrorsNum, len(errs.Errors), errs.Errors)
+	}
+
+	for _, err := range errs.Errors {
+		exposeErr, ok := errors.AsType[*luaconf.ExposeError](errs.Errors[0])
+		if !ok {
+			t.Errorf("expected error to be of type '%T', got '%v'", &luaconf.ExposeError{}, err)
+		}
+
+		switch exposeErr.Path {
+		case pathCustom:
+			if exposeErr.Kind != luaconf.ErrKindBackendError {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, expectedErr) {
+				t.Errorf("expected error to be '%v', got '%v'", expectedErr, exposeErr.Err)
+			}
+		case pathNotImplemented:
+			if exposeErr.Kind != luaconf.ErrKindNotImplemented {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindNotImplemented, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrNotImplemented) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrNotImplemented, exposeErr.Err)
+			}
+		case pathInvalidTag:
+			if exposeErr.Kind != luaconf.ErrKindInvalidTag {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindInvalidTag, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrInvalidTag) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrInvalidTag, exposeErr.Err)
+			}
+		default:
+			t.Errorf("unexpected error of kind '%v' at path '%v'", exposeErr.Kind, exposeErr.Path)
+		}
 	}
 }
 
@@ -324,7 +367,13 @@ func TestContext_ExposeObjShouldExpectAPointer(t *testing.T) {
 func TestContext_ExposeClassShouldReturnBackendErrors(t *testing.T) {
 	t.Parallel()
 
-	const path = "my.path"
+	const expectedErrorsNum = 3
+
+	const (
+		pathCustom         = "my.path"
+		pathNotImplemented = "not.implemented"
+		pathInvalidTag     = "invalid.tag"
+	)
 
 	mainReader := strings.NewReader("print(\"hello world\")")
 
@@ -332,23 +381,69 @@ func TestContext_ExposeClassShouldReturnBackendErrors(t *testing.T) {
 
 	testBackend := &TestBackend{
 		exposeErrors: map[string]error{
-			path: expectedErr,
+			pathCustom:         expectedErr,
+			pathNotImplemented: backend.ErrNotImplemented,
+			pathInvalidTag:     backend.ErrInvalidTag,
 		},
 	}
 
 	c := luaconf.New(testBackend)
 
-	var myObj struct{}
+	var (
+		classCustomErr         struct{}
+		classNotImplementedErr struct{}
+		classInvalidTagErr     struct{}
+	)
 
-	c.ExposeClass(path, myObj, nil)
+	c.ExposeClass(pathCustom, &classCustomErr, luaconf.MethodsAll(luaconf.SnakeCase))
+	c.ExposeClass(pathNotImplemented, &classNotImplementedErr, luaconf.MethodsAll(luaconf.SnakeCase))
+	c.ExposeClass(pathInvalidTag, &classInvalidTagErr, luaconf.MethodsAll(luaconf.SnakeCase))
 
 	err := c.Source(mainReader)
-	if err == nil {
-		t.Error("expected a non-nil error")
+
+	errs, ok := errors.AsType[*luaconf.Errors](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", &luaconf.Errors{}, err)
 	}
 
-	if !errors.Is(err, expectedErr) {
-		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	if len(errs.Errors) != expectedErrorsNum {
+		t.Fatalf("expected %v errors, got %v: %v", expectedErrorsNum, len(errs.Errors), errs.Errors)
+	}
+
+	for _, err := range errs.Errors {
+		exposeErr, ok := errors.AsType[*luaconf.ExposeError](errs.Errors[0])
+		if !ok {
+			t.Errorf("expected error to be of type '%T', got '%v'", &luaconf.ExposeError{}, err)
+		}
+
+		switch exposeErr.Path {
+		case pathCustom:
+			if exposeErr.Kind != luaconf.ErrKindBackendError {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, expectedErr) {
+				t.Errorf("expected error to be '%v', got '%v'", expectedErr, exposeErr.Err)
+			}
+		case pathNotImplemented:
+			if exposeErr.Kind != luaconf.ErrKindNotImplemented {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindNotImplemented, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrNotImplemented) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrNotImplemented, exposeErr.Err)
+			}
+		case pathInvalidTag:
+			if exposeErr.Kind != luaconf.ErrKindInvalidTag {
+				t.Errorf("expected kind of error to be '%v', got '%v'", luaconf.ErrKindInvalidTag, exposeErr.Kind)
+			}
+
+			if !errors.Is(exposeErr.Err, backend.ErrInvalidTag) {
+				t.Errorf("expected error to be '%v', got '%v'", backend.ErrInvalidTag, exposeErr.Err)
+			}
+		default:
+			t.Errorf("unexpected error of kind '%v' at path '%v'", exposeErr.Kind, exposeErr.Path)
+		}
 	}
 }
 
@@ -412,8 +507,30 @@ func TestContext_ExposeValShouldReturnBackendErrors(t *testing.T) {
 				t.Error("expected a non-nil error")
 			}
 
-			if !errors.Is(err, expectedErr) {
-				t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+			errs, ok := errors.AsType[*luaconf.Errors](err)
+			if !ok {
+				t.Fatalf("expected error to be of type '%T', got '%v'", errs, err)
+			}
+
+			if len(errs.Errors) != 1 {
+				t.Fatalf("expected exactly one error, got %v: %v", len(errs.Errors), errs.Errors)
+			}
+
+			exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
+			if !ok {
+				t.Fatalf("expected error to be of type '%T', got '%v'", exposeErr, err)
+			}
+
+			if exposeErr.Path != path {
+				t.Errorf("expected path to be '%v', got '%v'", path, exposeErr.Path)
+			}
+
+			if exposeErr.Kind != luaconf.ErrKindBackendError {
+				t.Errorf("expected error kind to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
+			}
+
+			if !reflect.ValueOf(exposeErr.Value).Elem().Equal(reflect.ValueOf(val)) {
+				t.Errorf("expected value to be %T(%v), got %T(%v)", val, val, exposeErr.Value, exposeErr.Value)
 			}
 		})
 	}
@@ -422,16 +539,16 @@ func TestContext_ExposeValShouldReturnBackendErrors(t *testing.T) {
 func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string][]any{
-		"bool":    {true, false},
-		"int":     {32, 33, 34},
-		"int64":   {745, 2426, 77, 7777},
-		"int32":   {1, 2, 3, 4, 5},
-		"int16":   {1, 1, 2, 3, 5, 8, 13},
-		"int8":    {1, 0, 0, 1},
-		"flaot64": {3., 0.1, 0.04, 0.001, 0.0005},
-		"float32": {2., 0.7, 0.01, 0.007},
-		"string":  {"hello", "world"},
+	cases := map[string]reflect.Value{
+		"bool":    reflect.ValueOf(&[]bool{true, false}),
+		"int":     reflect.ValueOf(&[]int{32, 33, 34}),
+		"int64":   reflect.ValueOf(&[]int64{745, 2426, 77, 7777}),
+		"int32":   reflect.ValueOf(&[]int32{1, 2, 3, 4, 5}),
+		"int16":   reflect.ValueOf(&[]int16{1, 1, 2, 3, 5, 8, 13}),
+		"int8":    reflect.ValueOf(&[]int8{1, 0, 0, 1}),
+		"float64": reflect.ValueOf(&[]float64{3., 0.1, 0.04, 0.001, 0.0005}),
+		"float32": reflect.ValueOf(&[]float32{2., 0.7, 0.01, 0.007}),
+		"string":  reflect.ValueOf(&[]string{"hello", "world"}),
 	}
 
 	for name, val := range cases {
@@ -452,15 +569,40 @@ func TestContext_ExposeSliceShouldReturnBackendErrors(t *testing.T) {
 
 			c := luaconf.New(testBackend)
 
-			exposeSlicce(t, c, path, val)
+			exposeSlice(t, c, path, val)
 
 			err := c.Source(mainReader)
-			if err == nil {
-				t.Error("expected a non-nil error")
+
+			errs, ok := errors.AsType[*luaconf.Errors](err)
+			if !ok {
+				t.Fatalf("expected error to be of type '%T', got '%v'", errs, err)
 			}
 
-			if !errors.Is(err, expectedErr) {
-				t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+			if len(errs.Errors) != 1 {
+				t.Fatalf("expected exactly one error, got %v: %v", len(errs.Errors), errs.Errors)
+			}
+
+			exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
+			if !ok {
+				t.Fatalf("expected error to be of type '%T', got '%v'", exposeErr, err)
+			}
+
+			if exposeErr.Path != path {
+				t.Errorf("expected path to be '%v', got '%v'", path, exposeErr.Path)
+			}
+
+			if exposeErr.Kind != luaconf.ErrKindBackendError {
+				t.Errorf("expected error kind to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
+			}
+
+			if !reflect.DeepEqual(exposeErr.Value, val.Interface()) {
+				t.Errorf(
+					"expected value to be %T(%v), got %T(%v)",
+					val.Interface(),
+					val.Interface(),
+					exposeErr.Value,
+					exposeErr.Value,
+				)
 			}
 		})
 	}
@@ -488,12 +630,27 @@ func TestContext_ExposeConstShouldReturnBackendErrors(t *testing.T) {
 	c.ExposeConst(path, myConst)
 
 	err := c.Source(mainReader)
-	if err == nil {
-		t.Error("expected a non-nil error")
+
+	errs, ok := errors.AsType[*luaconf.Errors](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", errs, err)
 	}
 
-	if !errors.Is(err, expectedErr) {
-		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	if len(errs.Errors) != 1 {
+		t.Fatalf("expected exactly one error, got %v: %v", len(errs.Errors), errs.Errors)
+	}
+
+	exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", exposeErr, err)
+	}
+
+	if exposeErr.Path != path {
+		t.Errorf("expected path to be '%v', got '%v'", path, exposeErr.Path)
+	}
+
+	if exposeErr.Kind != luaconf.ErrKindBackendError {
+		t.Errorf("expected error kind to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
 	}
 }
 
@@ -525,8 +682,26 @@ func TestContext_ExposeFuncShouldReturnBackendErrors(t *testing.T) {
 		t.Error("expected a non-nil error")
 	}
 
-	if !errors.Is(err, expectedErr) {
-		t.Errorf("expected error to be '%v' got '%v'", expectedErr, err)
+	errs, ok := errors.AsType[*luaconf.Errors](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", errs, err)
+	}
+
+	if len(errs.Errors) != 1 {
+		t.Fatalf("expected exactly one error, got %v: %v", len(errs.Errors), errs.Errors)
+	}
+
+	exposeErr, ok := errors.AsType[*luaconf.ExposeError](err)
+	if !ok {
+		t.Fatalf("expected error to be of type '%T', got '%v'", exposeErr, err)
+	}
+
+	if exposeErr.Path != path {
+		t.Errorf("expected path to be '%v', got '%v'", path, exposeErr.Path)
+	}
+
+	if exposeErr.Kind != luaconf.ErrKindBackendError {
+		t.Errorf("expected error kind to be '%v', got '%v'", luaconf.ErrKindBackendError, exposeErr.Kind)
 	}
 }
 

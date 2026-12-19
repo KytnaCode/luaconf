@@ -10,16 +10,24 @@ func _() {
 	var x [1]struct{}
 	_ = x[ErrKindExpectedPointer-0]
 	_ = x[ErrKindExpectedFunction-1]
+	_ = x[ErrKindBackendError-2]
+	_ = x[ErrKindInvalidTag-3]
+	_ = x[ErrKindInvalidState-4]
+	_ = x[ErrKindInvalidExposedType-5]
+	_ = x[ErrKindNotImplemented-6]
+	_ = x[ErrKindInvalidValue-7]
+	_ = x[ErrKindNoRootNode-8]
+	_ = x[ErrKindUnsupportedType-9]
 }
 
-const _ErrorKind_name = "ErrKindExpectedPointerErrKindExpectedFunction"
+const _ErrorKind_name = "ErrKindExpectedPointerErrKindExpectedFunctionErrKindBackendErrorErrKindInvalidTagErrKindInvalidStateErrKindInvalidExposedTypeErrKindNotImplementedErrKindInvalidValueErrKindNoRootNodeErrKindUnsupportedType"
 
-var _ErrorKind_index = [...]uint8{0, 22, 45}
+var _ErrorKind_index = [...]uint8{0, 22, 45, 64, 81, 100, 125, 146, 165, 182, 204}
 
 func (i ErrorKind) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_ErrorKind_index)-1 {
+	if i < 0 || i > 9 {
 		return "ErrorKind(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _ErrorKind_name[_ErrorKind_index[idx]:_ErrorKind_index[idx+1]]
 }
