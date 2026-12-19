@@ -1275,3 +1275,36 @@ func TestGopherBackendShouldReturnInvalidStructTagErrorEarly(t *testing.T) {
 		t.Fatalf("expected error to be '%v', got '%v'", backend.ErrInvalidTag, err)
 	}
 }
+
+func TestGopherBackendShouldSetDeeplyNestedPaths(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	const (
+		path     = "my.really.deeply.nested.awesome.path"
+		expected = "I Love Slime Rancher"
+	)
+
+	var got string
+
+	err := back.Expose(path, &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose path: %v", err)
+	}
+
+	mainFile := strings.NewReader(fmt.Sprintf("%v = %q", path, expected))
+
+	if err := back.Source(mainFile); err != nil {
+		t.Fatalf("could not source Lua configuration: %v", err)
+	}
+
+	if got != expected {
+		t.Fatalf("expected result to be '%v', got '%v'", expected, got)
+	}
+}
