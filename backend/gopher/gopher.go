@@ -115,6 +115,11 @@ func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) erro
 
 	reflectVal := reflect.ValueOf(val)
 
+	// Return early if invalid.
+	if err := b.validate(reflectVal); err != nil {
+		return err
+	}
+
 	p := custom.PathFromString(path)
 
 	return b.exposeTree.SetPath(p, reflectVal, opts)
@@ -180,7 +185,7 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		path := custom.PathFromString(rawPath)
 
 		if len(path) == 0 {
-			return fmt.Errorf("an object or variable was exposed at root path: %w", backend.ErrInvalidState)
+			continue
 		}
 
 		rootVal := b.state.GetGlobal(path[0])
@@ -206,6 +211,34 @@ func (b *Backend) Source(mainFile io.Reader) error {
 	}
 
 	return errs
+}
+
+func (b *Backend) validateStruct(val reflect.Value) error {
+	for field := range val.Fields() {
+		if !field.IsExported() {
+			continue
+		}
+
+		_, _, _, err := custom.ReadTag(field)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// validation is useful to be able to return errors early in `Expose` calls together its path and value instead of
+// let them raise on `Source` call.
+func (b *Backend) validate(val reflect.Value) error {
+	val = custom.PointerInnerValue(val)
+
+	switch val.Kind() {
+	case reflect.Struct:
+		return b.validateStruct(val)
+	default:
+		return nil
+	}
 }
 
 func (b *Backend) getVal(path custom.Path, parent lua.LValue) (lua.LValue, error) {
