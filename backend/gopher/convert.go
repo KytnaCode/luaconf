@@ -52,6 +52,8 @@ func (c *converter) toGo(luaVal lua.LValue, typ reflect.Type) (reflect.Value, er
 		return c.userdataToGo(v, outType)
 	case *lua.LTable:
 		return c.tableToGo(v, outType)
+	case *lua.LNilType:
+		return reflect.Zero(typ), nil
 	default:
 		return reflect.Value{}, backend.ErrInvalidState
 	}
