@@ -76,3 +76,24 @@ type Backend interface {
 	exposer
 	sourcer
 }
+
+// FileExecutor should be implemented for [Backend]s that allow to execute Lua from files. [luaconf.Context] will use
+// it if exists, otherwise it will use a fallback implementation with `DoString` method.
+//
+// Only implement this if your backend support executing files efficiently, otherwise let [luaconf.Context] use its
+// fallback implementation.
+type FileExecutor interface {
+	// DoFile schedules a Lua file for executing on configuration source.
+	DoFile(path string) error
+}
+
+// ReaderExecutor should be implemented for [Backend]s that allow to execute Lua from an [io.Reader].
+// [luaconf.Context] will use it if exists, otherwise it will use a fallback implementation with `DoString` method.
+//
+// Only implement this if your backend support executing readers efficiently, otherwise let [luaconf.Context] use its
+// fallback implementation.
+type ReaderExecutor interface {
+	// DoReader schedules a Lua reader for executing on configuration source. Reader will not be consumed until
+	// configuration is sourced.
+	DoReader(reader io.Reader) error
+}
