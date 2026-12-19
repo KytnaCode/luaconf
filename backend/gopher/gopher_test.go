@@ -1253,3 +1253,25 @@ func TestGopherBackendShouldSupportVariadicFunctions(t *testing.T) {
 		t.Errorf("expected result to be '%v', got '%v'", expected, got)
 	}
 }
+
+func TestGopherBackendShouldReturnInvalidStructTagErrorEarly(t *testing.T) {
+	t.Parallel()
+
+	type WithInvalidTag struct {
+		MyField string `luaconf:"these,are,too.many,tag,parts"`
+	}
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("error on backend close: %v", err)
+		}
+	}()
+
+	var myStruct WithInvalidTag
+
+	err := back.Expose("my_struct", &myStruct, &backend.ExposeOptions{Handle: true})
+	if !errors.Is(err, backend.ErrInvalidTag) {
+		t.Fatalf("expected error to be '%v', got '%v'", backend.ErrInvalidTag, err)
+	}
+}
