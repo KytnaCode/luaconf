@@ -69,7 +69,7 @@ func (c *converter) userdataToGo(v *lua.LUserData, typ reflect.Type) (reflect.Va
 			continue
 		}
 
-		name, omit, _, err := custom.ReadTag(field)
+		name, omit, err := custom.ReadTag(field)
 		if err != nil {
 			return reflect.Value{}, err
 		}
@@ -107,7 +107,7 @@ func (c *converter) tableToGoStruct(v *lua.LTable, typ reflect.Type) (reflect.Va
 			continue
 		}
 
-		name, omit, _, err := custom.ReadTag(field) // TODO: handle static.
+		name, omit, err := custom.ReadTag(field) // TODO: handle static.
 		if err != nil {
 			return reflect.Value{}, err
 		}
@@ -418,7 +418,7 @@ func (c *converter) structToLuaTable(val reflect.Value, meta backend.ValueMetada
 			continue
 		}
 
-		name, omit, _, err := custom.ReadTag(field)
+		name, omit, err := custom.ReadTag(field)
 		if err != nil {
 			return nil, err
 		}

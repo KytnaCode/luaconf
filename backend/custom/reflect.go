@@ -13,7 +13,6 @@ const (
 	StructTagName      = "luaconf"
 	StructTagOmitZero  = "omitzero"
 	StructTagOmitEmpty = "omitempty"
-	StructTagStatic    = "static"
 	StructTagSeparator = ","
 )
 
@@ -36,26 +35,25 @@ const (
 // omitzero are set. If returned name it's the empty string, the field must be skipped.
 //
 // Returns an [ErrInvalidTag] error with a malformed tag.
-func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static bool, err error) {
+func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, err error) {
 	tagValue := field.Tag.Get(StructTagName)
 
 	if tagValue == "" {
-		return field.Name, OmitDisable, false, nil
+		return field.Name, OmitDisable, nil
 	}
 
 	if tagValue == "-" {
-		return "", OmitDisable, false, nil
+		return "", OmitDisable, nil
 	}
 
 	tagParts := strings.Split(tagValue, StructTagSeparator)
 
 	if len(tagParts) < 1 || len(tagParts) > 3 {
-		return "", OmitDisable, false, fmt.Errorf("luaconf tag must have one to three components: %w", backend.ErrInvalidTag)
+		return "", OmitDisable, fmt.Errorf("luaconf tag must have one or two components: %w", backend.ErrInvalidTag)
 	}
 
 	name = tagParts[0]
 	omit = OmitDisable
-	static = false
 
 	if len(tagParts) == 2 {
 		switch tagParts[1] {
@@ -68,15 +66,11 @@ func ReadTag(field reflect.StructField) (name string, omit FieldTagOmit, static 
 		}
 	}
 
-	if len(tagParts) == 3 && tagParts[2] == StructTagStatic {
-		static = true
-	}
-
 	if name == "" {
 		name = field.Name
 	}
 
-	return name, omit, static, nil
+	return name, omit, nil
 }
 
 // IsEmpty check if a value is `empty` with empty meaning the same as in [encoding/json].

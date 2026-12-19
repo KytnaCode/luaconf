@@ -20,6 +20,7 @@ type classDefinition struct {
 	staticMethods map[string]*lua.LFunction // Map of static methods.
 	methods       map[string]*lua.LFunction // Map of methods.
 	fields        map[string]string         // Map of field names, field final names indexed by its name in Go struct.
+	staticFields  map[string]string         // Map of static fields, field final names indexed by its name in Go struct.
 	meta          backend.ValueMetadata     // class' meta.
 }
 
@@ -73,6 +74,7 @@ func setupLuaClass(
 	var errs error
 
 	errs = errors.Join(errs, def.setupFields())
+	errs = errors.Join(errs, def.setupStaticFields())
 	errs = errors.Join(errs, def.setupMethods())
 	errs = errors.Join(errs, def.setupStaticMethods()) //nolint:wsl_v5
 	if errs != nil {
@@ -92,7 +94,7 @@ func (d *classDefinition) setupFields() error {
 			continue
 		}
 
-		name, omit, static, err := custom.ReadTag(field)
+		name, omit, err := custom.ReadTag(field)
 		if err != nil {
 			return err
 		}
@@ -116,12 +118,6 @@ func (d *classDefinition) setupFields() error {
 			return err
 		}
 
-		if static {
-			d.state.SetField(d.mt, name, luaVal)
-
-			continue
-		}
-
 		_, ok := d.value.Type().FieldByName(name)
 		if ok {
 			d.value.FieldByName(name).Set(value)
@@ -130,6 +126,53 @@ func (d *classDefinition) setupFields() error {
 		}
 
 		d.res.Env.RawSetString(name, luaVal)
+	}
+
+	return nil
+}
+
+func (d *classDefinition) setupStaticFields() error {
+	static := custom.PointerInnerValue(d.meta.StaticMethods)
+
+	d.staticFields = make(map[string]string, static.NumField())
+
+	for field, value := range static.Fields() {
+		if !field.IsExported() {
+			continue
+		}
+
+		name, omit, err := custom.ReadTag(field)
+		if err != nil {
+			return err
+		}
+
+		if name == "" {
+			continue
+		}
+
+		d.staticFields[field.Name] = name
+
+		if omit == custom.OmitEmpty && custom.IsEmpty(value) {
+			continue
+		}
+
+		if omit == custom.OmitZero && value.IsZero() {
+			continue
+		}
+
+		luaVal, err := d.c.toLua(value, d.meta)
+		if err != nil {
+			return err
+		}
+
+		_, ok := static.Type().FieldByName(name)
+		if ok {
+			d.value.FieldByName(name).Set(value)
+
+			continue
+		}
+
+		d.mt.RawSetString(name, luaVal)
 	}
 
 	return nil

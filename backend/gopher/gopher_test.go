@@ -21,7 +21,9 @@ type MyClass struct {
 	Age  uint   `luaconf:"age"`
 }
 
-type MyClassStatic struct{}
+type MyClassStatic struct {
+	NewName string `luaconf:"new_name"`
+}
 
 func (s *MyClassStatic) New(name string, age uint) *MyClass {
 	return &MyClass{
@@ -1176,21 +1178,21 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 	myClass := MyClass{}
 
 	err := back.Expose("my_class", &myClass, &backend.ExposeOptions{
-		AsClass:       true,
-		Handle:        true,
-		StaticMethods: reflect.ValueOf(&MyClassStatic{}),
+		AsClass: true,
+		Handle:  true,
+		Static:  reflect.ValueOf(&MyClassStatic{NewName: expectedName}),
 	})
 	if err != nil {
 		t.Fatalf("could not expose class: %v", err)
 	}
 
 	mainFileContent := `
-	my_class = MyClass.new("%v", 0)
+	my_class = MyClass.new(MyClass.new_name, 0)
 
 	my_class.set_name_and_age(my_class.name, %v)
 	`
 
-	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, expectedName, expectedAge))
+	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, expectedAge))
 
 	err = back.Source(mainFile)
 	if err != nil {
