@@ -223,8 +223,8 @@ func TestExposeTree_ShouldNotSetNotStructValuesToTables(t *testing.T) {
 	}
 
 	err = tree.SetPath(path[:len(path)-1], reflect.ValueOf("not struct value"), nil)
-	if !errors.Is(err, custom.ErrInvalidValue) {
-		t.Errorf("expected error to be '%v': got '%v'", custom.ErrInvalidValue, err)
+	if !errors.Is(err, backend.ErrInvalidValue) {
+		t.Errorf("expected error to be '%v': got '%v'", backend.ErrInvalidValue, err)
 	}
 }
 
@@ -430,7 +430,7 @@ func TestExposeTree_ShouldNotAllowRootValues(t *testing.T) {
 	tree := custom.NewExposeTree()
 
 	err := tree.SetPath(custom.PathFromString(""), reflect.ValueOf(42), nil)
-	if !errors.Is(err, custom.ErrNoRootNode) {
-		t.Fatalf("expected error to be '%v', got '%v'", custom.ErrNoRootNode, err)
+	if !errors.Is(err, backend.ErrNoRootNode) {
+		t.Fatalf("expected error to be '%v', got '%v'", backend.ErrNoRootNode, err)
 	}
 }

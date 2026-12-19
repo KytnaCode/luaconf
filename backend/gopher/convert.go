@@ -331,7 +331,7 @@ func (c *converter) toLua(val reflect.Value, meta backend.ValueMetadata) (lua.LV
 			return c.toLuaNumber(val), nil
 		}
 
-		return nil, fmt.Errorf("unsupported Go type '%v': %w", val.Kind(), custom.ErrUnsupportedType)
+		return nil, fmt.Errorf("unsupported Go type '%v': %w", val.Kind(), backend.ErrUnsupportedType)
 	}
 }
 

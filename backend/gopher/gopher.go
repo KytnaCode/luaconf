@@ -392,7 +392,7 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 
 		return b.converter.toLua(n.Value, meta)
 	default:
-		return nil, fmt.Errorf("unsupported type %T: %w", node, custom.ErrUnsupportedType)
+		return nil, fmt.Errorf("unsupported type %T: %w", node, backend.ErrUnsupportedType)
 	}
 }
 
