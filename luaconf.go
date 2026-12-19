@@ -229,6 +229,7 @@ func (ctx *Context) ExposeClass(path string, class, static any, methodExposer Me
 	}
 
 	err := ctx.backend.Expose(path, class, &backend.ExposeOptions{
+		Handle:              true,
 		AsClass:             true,
 		MethodExposer:       methodExposer,
 		Static:              staticMethods,
@@ -259,6 +260,7 @@ func (ctx *Context) ExposeClassStatic(
 	}
 
 	err := ctx.backend.Expose(path, class, &backend.ExposeOptions{
+		Handle:              true,
 		AsClass:             true,
 		MethodExposer:       methodExposer,
 		Static:              staticMethods,
