@@ -136,6 +136,9 @@ func (d *classDefinition) setupFields() error {
 
 func (d *classDefinition) setupStaticFields() error {
 	static := custom.PointerInnerValue(d.meta.StaticMethods)
+	if !static.IsValid() { // Static struct is nil or invalid.
+		return nil
+	}
 
 	d.staticFields = make(map[string]string, static.NumField())
 
@@ -271,7 +274,16 @@ func (d *classDefinition) classNewIndex() lua.LGFunction {
 }
 
 func (d *classDefinition) setupStaticMethods() error {
-	d.staticMethods = make(map[string]*lua.LFunction, d.meta.StaticMethods.NumMethod())
+	static := custom.PointerInnerValue(d.meta.StaticMethods)
+	if !static.IsValid() { // Static struct is nil or invalid.
+		return nil
+	}
+
+	if d.meta.StaticMethods.Kind() == reflect.Pointer {
+		static = static.Addr() // Preserve pointer receiving methods.
+	}
+
+	d.staticMethods = make(map[string]*lua.LFunction, static.NumMethod())
 
 	for meth, fn := range d.meta.StaticMethods.Methods() {
 		tableKey := d.meta.MethodExposer(&d.meta.ValueInfo, meth)
