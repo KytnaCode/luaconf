@@ -1210,6 +1210,48 @@ func TestGopherBackendShouldExposeClasses(t *testing.T) {
 	}
 }
 
+func TestGopherBackendShouldExposeClassesWithoutStaticFieldsNorMethods(t *testing.T) {
+	t.Parallel()
+
+	const (
+		expectedName = "Luz Noceda"
+		expectedAge  = 15
+	)
+
+	back := gopher.New()
+
+	myClass := MyClass{}
+
+	err := back.Expose("my_class", &myClass, &backend.ExposeOptions{
+		AsClass: true,
+		Handle:  true,
+		// Static: reflect.Value{}, // Not passing a `Static` struct must not make expose call fail.
+	})
+	if err != nil {
+		t.Fatalf("could not expose class: %v", err)
+	}
+
+	mainFileContent := `
+	my_class.name = "%v"
+	my_class.age = %v
+	`
+
+	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, expectedName, expectedAge))
+
+	err = back.Source(mainFile)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if myClass.Name != expectedName {
+		t.Errorf("expected name to be '%v', got '%v'", expectedName, myClass.Name)
+	}
+
+	if myClass.Age != expectedAge {
+		t.Errorf("expected age to be %v, got %v", expectedAge, myClass.Age)
+	}
+}
+
 func TestGopherBackendShouldSupportVariadicFunctions(t *testing.T) {
 	t.Parallel()
 
