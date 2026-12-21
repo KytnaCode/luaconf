@@ -324,7 +324,7 @@ func (c *converter) toLua(val reflect.Value, meta backend.ValueMetadata) (lua.LV
 		return c.toLua(val.Elem(), meta)
 	case reflect.Pointer:
 		if val.IsNil() {
-			val.Set(reflect.New(val.Type().Elem()))
+			return lua.LNil, nil
 		}
 
 		return c.toLua(val.Elem(), meta)
@@ -502,14 +502,14 @@ func (c *converter) toLuaFunc(
 				arg = fnTyp.In(inArg)
 			}
 
-			argPtr, argE := newPointer(arg)
+			argPtr := reflect.New(arg)
 
 			argVal, err := c.toGo(l.Get(i+1), arg)
 			if err != nil {
 				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
 			}
 
-			argE.Set(argVal)
+			getOrNil(argPtr.Elem(), argVal)
 
 			args = append(args, argPtr.Elem())
 		}
@@ -525,7 +525,11 @@ func (c *converter) toLuaFunc(
 
 			meta.Class = class
 
-			luaOut, err := c.toLua(outValue, meta)
+			outPtr := reflect.New(outValue.Type())
+
+			getOrNil(outPtr.Elem(), outValue)
+
+			luaOut, err := c.toLua(outPtr.Elem(), meta)
 			if err != nil {
 				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
 			}
@@ -540,4 +544,28 @@ func (c *converter) toLuaFunc(
 // TODO: add panic warning.
 func (c *converter) toLuaNumber(val reflect.Value) lua.LNumber {
 	return lua.LNumber(val.Convert(reflect.TypeFor[float64]()).Float())
+}
+
+// getOrNil takes a tries to get the innermost value of a value (the first value for its `Kind` it's not `Pointer` or
+// `Interface`), if it founds a nil value sets gotPtr to a nil pointer of the type of the argument, for non-nil values
+// it sets the innermost value of gotPtr to the got value.
+func getOrNil(gotPtr, raw reflect.Value) {
+	for {
+		switch raw.Kind() {
+		case reflect.Pointer, reflect.Interface:
+			if raw.IsNil() {
+				gotPtr.Set(raw)
+
+				return
+			}
+
+			raw = raw.Elem()
+		default:
+			gotE := custom.PointerInnerValue(gotPtr)
+
+			gotE.Set(raw)
+
+			return
+		}
+	}
 }
