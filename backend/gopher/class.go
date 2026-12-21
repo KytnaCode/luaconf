@@ -44,6 +44,8 @@ func setupLuaClass(
 
 	res.Value = val.Addr().Interface()
 
+	res.Env = state.NewTable()
+
 	if meta.MethodExposer == nil {
 		meta.MethodExposer = defaultMethodExposer
 	}
