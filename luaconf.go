@@ -18,7 +18,7 @@ type Backend = backend.Backend
 // the name they will have.
 //
 // If the empty string is returned, the method will be not exposed, otherwise it'll have the returned string as name.
-// use meth. Name to keep it as is.
+// use meth.Name to keep it as is.
 type MethodExposer = backend.MethodExposer
 
 var (
@@ -49,7 +49,7 @@ func Methods(casing CaseConverter, names ...string) MethodExposer {
 	}
 }
 
-// MethodsSkip exposes all exported methods but those with the matching names.
+// MethodsSkip is a [MethodExposer] that exposes all exported methods but those with the matching names.
 //
 // Exposed method names are converted to the given case.
 func MethodsSkip(casing CaseConverter, names ...string) MethodExposer {
@@ -74,7 +74,7 @@ func MethodsSkip(casing CaseConverter, names ...string) MethodExposer {
 	}
 }
 
-// MethodsAll exposes all exported methods with their names converted to the given case.
+// MethodsAll is a [MethodExposer] that exposes all exported methods with their names converted to the given case.
 func MethodsAll(casing CaseConverter) MethodExposer {
 	return func(_ *backend.ValueInfo, meth reflect.Method) string {
 		if meth.IsExported() {
@@ -85,8 +85,8 @@ func MethodsAll(casing CaseConverter) MethodExposer {
 	}
 }
 
-// MethodAllEvenUnexportedInternalMethods exposes all methods, even unexported ones with their names converted to
-// the given case.
+// MethodAllEvenUnexportedInternalMethods is a [MethodExposer] that exposes all methods, even unexported ones with
+// their names converted to the given case.
 //
 // Not recommended.
 func MethodAllEvenUnexportedInternalMethods(casing caseconv.CaseConverter) MethodExposer {
@@ -102,20 +102,46 @@ type Value interface {
 
 // Context handles Lua environment, allows executing Lua code and exposing Go code.
 //
-// TODO(docs): Improve docs when API is more complete.
+// Example:
+//
+//	c := luaconf.New(gopher.New()) // Use gopher backend.
+//
+//	// Schedule Lua code execution.
+//	c.DoFile("my_file.lua")
+//
+//	// Expose objects
+//	var myString string
+//
+//	c.ExposeVal("my.cool.path.string", &myString)
+//
+//	// Source configuration
+//	mainFile := strings.NewReader(`
+//	my.cool.path.string = "hello world"
+//	`)
+//
+//	if err := c.Source(mainFile); err != nil {
+//	  // See `errors` example...
+//	}
 type Context struct {
 	backend Backend
 	errors  Errors
 }
 
 // New creates a new [Context] with the given [Backend].
+//
+// To build a context using the built-in Gopher backend use:
+//
+//	c := luaconf.New(gopher.New())
 func New(backend Backend) *Context {
 	return &Context{
 		backend: backend,
 	}
 }
 
-// Close underlying backend if needed. Does nothing for backends that don't need to be closed.
+// Close underlying backend if needed. Does nothing for backends that don't need to be closed. It is idempotent only if
+// underlying backend is.
+//
+// Error can be ignored if backend says so.
 func (ctx *Context) Close() error {
 	closer, ok := ctx.backend.(io.Closer)
 	if !ok {
@@ -129,9 +155,24 @@ func (ctx *Context) Close() error {
 	return nil
 }
 
-// DoString schedules a string of Lua code to be executed on configuration source.
+// DoString schedules a string of Lua code to be executed on configuration source. Scheduled Lua is executed after
+// exposing Go objects and before configuration is sourced:
 //
-// TODO(docs): Improve docs.
+//	c.DoString("result = 5")
+//
+//	result := 42
+//
+//	c.ExposeVal("result", &result)
+//
+//	mainFile := strings.NewReader("result = result * 2")
+//
+//	if err := c.Source(mainFile); err != nil {
+//	  // error handling...
+//	}
+//
+//	// `DoString` is executed after expose Go objects, so original result value of 42 will be overwritten, but is
+//	// executed before configuration, so it will read the overwritten result value.
+//	fmt.Println(result) // 10 = 5 * 2
 func (ctx *Context) DoString(luaCode string) {
 	err := ctx.backend.DoString(luaCode)
 	if err != nil {
@@ -147,7 +188,7 @@ func (ctx *Context) DoString(luaCode string) {
 // If underlying backend implements [backend.FileExecutor] its `DoFile`
 // method will be used, as a fallback, file will be read and its content will be passed to `DoString`.
 //
-// TODO(docs): Add examples.
+// The usage is the same as [Context.DoString], see its documentation for an example.
 func (ctx *Context) DoFile(path string) {
 	fileExecutor, ok := ctx.backend.(backend.FileExecutor)
 	if ok {
@@ -173,7 +214,7 @@ func (ctx *Context) DoFile(path string) {
 // If underlying backend implements [backend.ReaderExecutor] it will use its `DoReader` method, as a fallback
 // it will read the contents of the reader until EOF and pass them to `DoString`.
 //
-// TODO(docs): Add examples.
+// Usage is the same as [Context.DoString], see its documentation for an example.
 func (ctx *Context) DoReader(reader io.Reader) {
 	readerExecutor, ok := ctx.backend.(backend.ReaderExecutor)
 	if ok {
@@ -196,9 +237,31 @@ func (ctx *Context) DoReader(reader io.Reader) {
 }
 
 // ExposeObj exposes a Go struct as a plain Lua table, obj must be a pointer, once [Context.Source] called it will
-// contain fields written in Lua configuration.
+// contain fields written in Lua configuration:
 //
-// TODO(docs): Add examples.
+//	type MyStruct struct {
+//	  MyField string // This field will be exposed as "MyField"
+//	  WithTag uint `luaconf:"with_tag"` // This field will be exposed as "with_tag".
+//	  unexported int // Unexported fields are never exposed.
+//
+//	  Greet func(string) string // Functions can be exposed too.
+//	}
+//
+//	// Methods can be exposed by using a MethodExposer in the expose call.
+//	// NOTE: ExposeObj only support exposing non-pointer methods, if a pointer method even exists in the struct
+//	// an error will be returned. If you need mutate parent struct use ExposeClass.
+//	func (s MyStruct) Hello() string {
+//	  return "world!"
+//	}
+//
+//	func main() {
+//	  c := luaconf.New(gopher.New())
+//
+//	  var myStruct MyStruct
+//
+//	  // If your struct has no, or you don't want to expose methods, leave last parameter as `nil`.
+//	  c.ExposeObj("my.cool.path", &myStruct, luaconf.MethodsAll(luaconf.SnakeCase))
+//	}
 func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer) {
 	reflectVal := reflect.ValueOf(obj)
 	if reflectVal.Kind() != reflect.Pointer {
@@ -219,9 +282,33 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 	}
 }
 
-// ExposeClass exposes a Go struct as a Lua class (using metatables).
+// ExposeClass exposes a Go struct as a Lua class, class must be a pointer, [Context.Source] will write fields set
+// by Lua back to class:
 //
-// TODO(docs): Add examples.
+//	type MyStruct struct {
+//	  MyField string // This field will be exposed as "MyField"
+//	  WithTag uint `luaconf:"with_tag"` // This field will be exposed as "with_tag".
+//	  unexported int // Unexported fields are never exposed.
+//	  Static bool `luaconf:"static,,static"`
+//
+//	  Greet func(string) string // Functions can be exposed too.
+//	}
+//
+//	// Methods can be exposed by using a MethodExposer in the expose call. ExposeClass can expose pointer methods.
+//	func (s *MyStruct) Hello() string {
+//	  return "world!"
+//	}
+//
+//	func main() {
+//	  c := luaconf.New(gopher.New())
+//
+//	  var myStruct MyStruct
+//
+//	  // If your struct has no, or you don't want to expose methods, leave last parameter as `nil`.
+//	  c.ExposeObj("my.cool.path", &myStruct, luaconf.MethodsAll(luaconf.SnakeCase))
+//	}
+//
+// For more detailed examples see `classes` example.
 func (ctx *Context) ExposeClass(path string, class, static any, methodExposer MethodExposer) {
 	staticMethods := reflect.ValueOf(static)
 	if !staticMethods.IsValid() {
@@ -246,7 +333,8 @@ func (ctx *Context) ExposeClass(path string, class, static any, methodExposer Me
 // static and non-static methods, if your expose rule and naming conventions are the same for both use
 // [Context.ExposeClass] instead.
 //
-// TODO(docs): Add examples.
+// Usage is the same as [Context.ExposeClass] but the possibility of using different exposers, for an example see its
+// documentation.
 func (ctx *Context) ExposeClassStatic(
 	path string,
 	class,
@@ -273,9 +361,21 @@ func (ctx *Context) ExposeClassStatic(
 	}
 }
 
-// ExposeVal exposes a Go primitive non-slice and non-map as a Lua value.
+// ExposeVal exposes and binds a Go primitive non-slice and non-map as a Lua value, if its value is changed from Lua,
+// whether it's from a method like [Context.DoString], or from sourcing configuration, the changes will be written
+// back after calling [Context.Source]:
 //
-// TODO(docs): Add examples.
+//	var got string
+//
+//	c.ExposeVal("result", &got)
+//
+//	mainFile := strings.NewReader("result = \"hello world!\")
+//
+//	if err := c.Source(); err != nil {
+//	  // handle error...
+//	}
+//
+//	// Changes were written back, `got` is now 'hello world'.
 func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
@@ -285,9 +385,25 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 	}
 }
 
-// ExposeSlice exposes a Go slice of primitive values to Lua.
+// ExposeSlice exposes and binds a Go slice as a Lua table. If its value is changed from Lua it will be written back as
+// described in [Context.ExposeVal] documentation.
 //
-// TODO(docs): Add examples.
+// Accepts a [MethodExposer] that is used for slice elements and its descendants. For non-struct elements it's no-op.
+// Can safely be set to nil, and it will use default method exposer if [Context] found a struct element.
+//
+//	var got []string
+//
+//	c.ExposeSlice("result", &got, nil)
+//
+//	mainFile := strings.NewReader("result = {\"hello\", \"world!\" })
+//
+//	if err := c.Source(); err != nil {
+//	  // handle error...
+//	}
+//
+//	// Changes were written back, `got` is now ["hello" "world"].
+//
+// TODO: Remove primitive value constraint.
 func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer MethodExposer) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
@@ -297,7 +413,12 @@ func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer Meth
 	}
 }
 
-// ExposeMap exposes a Go map of primitive values to Lua.
+// ExposeMap exposes and binds a Go map as a Lua table. If its value is changed from Lua it will be written back as
+// described in [Context.ExposeVal] documentation.
+//
+// Accepts a [MethodExposer] that is used for map keys and elements and their descendants. For non-struct
+// keys/elements it's no-op. Can safely be set to nil, and it will use default method exposer if [Context] found a
+// struct key/element.
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer MethodExposer) {
@@ -309,9 +430,17 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer
 	}
 }
 
-// ExposeConst exposes a Go value to Lua that will not be read from Go. It don't make Lua value unmodifiable.
+// ExposeConst exposes a Go value to Lua, it will not be written back, to bind Go value to its Lua counterpart use
+// [Context.ExposeVal], [Context.ExposeSlice], [Context.ExposeMap], [Context.ExposeObj], [Context.ExposeClass]
+// or [Context.ExposeClassStatic] methods.
 //
-// TODO(docs): Add examples.
+// It DOES NOT make the Lua value read-only.
+//
+// Example:
+//
+//	c.ExposeConst("consts.pi", math.Pi)
+//
+//	// Now π is available from Lua as `consts.pi`.
 func (ctx *Context) ExposeConst(path string, val any) {
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: false})
 	if err != nil {
@@ -321,9 +450,29 @@ func (ctx *Context) ExposeConst(path string, val any) {
 	}
 }
 
-// ExposeFunc exposes a Go function to Lua.
+// ExposeFunc exposes a Go function to Lua. Functions don't need to be of a particular form, any function
+// can be exposed as its parameters and outputs are primitive values, slices, maps, structs made from supported
+// types, interfaces, nil or pointers.
 //
-// TODO(docs): Improve docs and add examples.
+// Functions with side effects can be exposed, but may introduce undefined behavior and be annoying to use, I advise
+// you to keep exposed functions *pure* (as in functional programming) and for functions with side effects use
+// Lua classes with [Context.ExposeClass] and [Context.ExposeClassStatic].
+//
+// If `fn` is not a function an [ExposeError] will be queued to be returned from [Context.Source].
+//
+// Example:
+//
+//	type Person struct {
+//	  Name string `luaconf:"name"`
+//	}
+//
+//	greet := func(p *Person) string {
+//	  return fmt.Sprintf("Hi %v!", p.Name)
+//	}
+//
+//	c.ExposeFunc("greet", greet)
+//
+//	// Now you can call `greet({ name = "Some Name" })` from Lua.
 func (ctx *Context) ExposeFunc(path string, fn any) {
 	reflectVal := reflect.ValueOf(fn)
 	if reflectVal.Kind() != reflect.Func {
@@ -340,9 +489,31 @@ func (ctx *Context) ExposeFunc(path string, fn any) {
 	}
 }
 
-// Source sources a Lua file from [io.Reader].
+// Source loads configuration from an [io.Reader]. It first exposes all Go objects to Lua and execute, next execute
+// scheduled Lua code in the order they were added, then source Lua from `mainFile` and finally reads any changes
+// made from Lua and writes them back to Go.
 //
-// TODO(docs): Improve docs.
+// Example:
+//
+//	// Expose values with Expose* methods.
+//	var got int
+//
+//	c.ExposeVal("result", &got)
+//
+//	// Schedule Lua code.
+//	c.DoString("result = 5")
+//
+//	// Source configuration.
+//	mainFile := strings.NewReader("result = result * 2")
+//
+//	if err := c.Source(mainFile); err != nil {
+//	  // handle errors...
+//	}
+//
+//	// Changes were written back to `got` variable
+//	// Now got = 10 =          5 * 2
+//	//                         ^   ^
+//	// Set by DoString first --|   |-- And then multiplied from mainFile.
 func (ctx *Context) Source(mainFile io.Reader) error {
 	err := ctx.backend.Source(mainFile)
 	if err != nil {
