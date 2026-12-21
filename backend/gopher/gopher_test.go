@@ -1252,6 +1252,64 @@ func TestGopherBackendShouldExposeClassesWithoutStaticFieldsNorMethods(t *testin
 	}
 }
 
+// Gopher classes use a custom `__index` method that use the per-instance `Env` table to allow setting custom fields
+// that are not defined in Go, but if the `Env` table is not initialized as a new table it could make class returning
+// values from the global scope (i.e. `my_class.name` would return the value of the variable `name` if defined). This
+// test ensures not reintroducing that bug.
+func TestGopherBackendShouldImplementIndexMethodCorrectly(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+
+	expected := MyClass{
+		Name: "Amity Blight",
+		Age:  15,
+	}
+
+	err := back.Expose("expected", &expected, &backend.ExposeOptions{
+		AsClass: true,
+		Handle:  true,
+		Static:  reflect.Zero(reflect.TypeFor[struct{}]()),
+	})
+	if err != nil {
+		t.Fatalf("could not expose class: %v", err)
+	}
+
+	var got MyClass
+
+	err = back.Expose("got", &got, &backend.ExposeOptions{
+		Handle:  true,
+		AsClass: true,
+		Static:  reflect.Zero(reflect.TypeFor[struct{}]()),
+	})
+	if err != nil {
+		t.Fatalf("could not expose global const: %v", err)
+	}
+
+	err = back.Expose("name", new("fake name"), nil)
+	if err != nil {
+		t.Fatalf("could not expose fake name: %v", err)
+	}
+
+	mainFileContent := strings.NewReader(`
+  got.name = expected.name
+	got.age = expected.age
+	`)
+
+	err = back.Source(mainFileContent)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if got.Name != expected.Name {
+		t.Errorf("expected name to be '%v', got '%v'", expected.Name, got.Name)
+	}
+
+	if got.Age != expected.Age {
+		t.Errorf("expected age to be %v, got %v", expected.Age, got.Age)
+	}
+}
+
 func TestGopherBackendShouldSupportVariadicFunctions(t *testing.T) {
 	t.Parallel()
 
