@@ -817,6 +817,64 @@ func TestGopherBackendShouldExposeFunctions(t *testing.T) {
 	}
 }
 
+func TestGopherBackendShouldExposeFunctionsWithPointers(t *testing.T) {
+	t.Parallel()
+
+	greet := func(name *string) *string {
+		if name == nil {
+			return nil
+		}
+
+		return new("Hello " + *name)
+	}
+
+	const name = "Atsuko Kagari"
+
+	expectedWithName := greet(new(name))
+
+	back := gopher.New()
+	defer func() {
+		err := back.Close()
+		if err != nil {
+			t.Errorf("error closing backend: %v", err)
+		}
+	}()
+
+	var errs error
+
+	var (
+		gotWithName string
+		gotWithNil  *string
+	)
+
+	errs = errors.Join(errs, back.Expose("greet", greet, nil))
+	errs = errors.Join(errs, back.Expose("with_name", &gotWithName, &backend.ExposeOptions{Handle: true}))
+	errs = errors.Join(errs, back.Expose("with_nil", &gotWithNil, &backend.ExposeOptions{Handle: true})) //nolint:wsl_v5
+	if errs != nil {
+		t.Fatalf("could not expose function and/or result: %v", errs)
+	}
+
+	mainFileContent := `
+	with_name = greet("%s")
+	with_nil = greet(nil) 
+	`
+
+	mainFile := strings.NewReader(fmt.Sprintf(mainFileContent, name))
+
+	err := back.Source(mainFile)
+	if err != nil {
+		t.Fatalf("could not source Lua code: %v", err)
+	}
+
+	if expectedWithName == nil || *expectedWithName != gotWithName {
+		t.Errorf("expected result when called with a name to be '%v' got '%v'", expectedWithName, gotWithName)
+	}
+
+	if gotWithNil != nil {
+		t.Errorf("expected result when called with nil to be %v, got '%v'", nil, *gotWithNil)
+	}
+}
+
 func TestGopherBackendShouldExposeNestedFunctions(t *testing.T) {
 	t.Parallel()
 
