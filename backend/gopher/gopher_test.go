@@ -474,6 +474,61 @@ func TestGopherBackendShouldExposeSlices(t *testing.T) {
 	}
 }
 
+func TestGopherBackendShouldExposeMapWithInitialValues(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	const (
+		expectedNewKey = "new"
+		expectedNewVal = 10
+	)
+
+	got := map[string]uint{
+		"Ary": 36,
+		"Mar": 52,
+		"Ana": 46,
+	}
+
+	expected := make(map[string]uint, 4)
+	for key, value := range got {
+		expected[key] = value / 2
+	}
+
+	expected[expectedNewKey] = expectedNewVal
+
+	err := back.Expose("got", &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose map: %v", err)
+	}
+
+	mainFile := strings.NewReader(fmt.Sprintf(`
+	for key, value in pairs(got) do
+		got[key] = value / 2
+	end
+
+	got["%v"] = %v
+	`, expectedNewKey, expectedNewVal))
+
+	if err := back.Source(mainFile); err != nil {
+		t.Fatalf("could not souce Lua configuration: %v", err)
+	}
+
+	if !reflect.DeepEqual(expected, got) {
+		t.Log("Got value doesn't match expected one")
+		t.Log("Expected:")
+		t.Log(marshal(t, expected))
+		t.Log("Got:")
+		t.Log(marshal(t, got))
+		t.FailNow()
+	}
+}
+
 //nolint:lll // This test is actually cleaner with long lines.
 func TestGopherBackendShouldExposeMaps(t *testing.T) {
 	t.Parallel()

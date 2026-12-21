@@ -191,34 +191,6 @@ func NewSliceNode(val reflect.Value) (*ExposeTableNode, error) {
 	}, nil
 }
 
-// NewMapNode creates a new [ExposeTableNode] for a map.
-//
-// val MUST be of kind map.
-func NewMapNode(val reflect.Value) (*ExposeTableNode, error) {
-	children := make(map[any]ExposeNode)
-
-	for _, key := range val.MapKeys() {
-		elem := val.MapIndex(key)
-
-		elemNode, err := nodeFromVal(val)
-		if err != nil {
-			return nil, err
-		}
-
-		err = elemNode.SetPath(EmptyPath(), elem, &backend.ExposeOptions{Handle: false})
-		if err != nil {
-			return nil, err
-		}
-
-		children[key] = elemNode
-	}
-
-	return &ExposeTableNode{
-		Children:    children,
-		Metamethods: make(map[string]reflect.Value),
-	}, nil
-}
-
 // Kind returns [KindTable]. Implements [ExposeNode].
 func (n *ExposeTableNode) Kind() ExposeNodeKind {
 	return KindTable
@@ -270,7 +242,7 @@ func (n *ExposeTableNode) SetPath(path Path, val reflect.Value, opts *backend.Ex
 // nodeFromVal creates a node from a reflection value. Returns [ErrUnsupportedType] for unsupported types.
 func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 	switch val.Kind() {
-	case reflect.Struct:
+	case reflect.Struct, reflect.Map:
 		return NewTableNode(), nil
 	case reflect.Func:
 		return NewFunctionNode(), nil
@@ -278,8 +250,6 @@ func nodeFromVal(val reflect.Value) (ExposeNode, error) {
 		return nodeFromVal(val.Elem())
 	case reflect.Slice:
 		return NewSliceNode(val)
-	case reflect.Map:
-		return NewMapNode(val)
 	default:
 		if IsPrimitive(val.Kind()) {
 			return &ExposeValueNode{}, nil

@@ -287,31 +287,36 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 			StaticMethodExposer: staticMethodExposer,
 		}
 
-		if n.Value != nil && n.Value.Kind() == reflect.Struct { // If table has a value
-			for n.Value.Kind() == reflect.Pointer {
-				if n.Value.IsNil() {
-					n.Value.Set(reflect.New(n.Value.Type().Elem()))
+		if n.Value != nil { // If table has a value
+			val := custom.PointerInnerValue(*n.Value)
+
+			if val.Kind() == reflect.Struct {
+				if n.Options != nil && n.Options.AsClass { // And it should be converted to a class
+					if len(n.Children) != 0 { // It cannot have children set by path.
+						return nil, ErrClassNotPathChildren
+					}
+
+					meta.Class = true
+
+					return b.converter.structToLuaClass(*n.Value, meta)
 				}
 
-				*n.Value = n.Value.Elem()
-			}
+				// Not a class, convert into a plain table.
+				var err error
 
-			if n.Options != nil && n.Options.AsClass { // And it should be converted to a class
-				if len(n.Children) != 0 { // It cannot have children set by path.
-					return nil, ErrClassNotPathChildren
+				table, err = b.converter.structToLuaTable(*n.Value, meta)
+				if err != nil {
+					return nil, err
 				}
-
-				meta.Class = true
-
-				return b.converter.structToLuaClass(*n.Value, meta)
 			}
 
-			// Not a class, convert into a plain table.
-			var err error
+			if val.Kind() == reflect.Map {
+				var err error
 
-			table, err = b.converter.structToLuaTable(*n.Value, meta)
-			if err != nil {
-				return nil, err
+				table, err = b.converter.mapToLua(val, meta)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 
