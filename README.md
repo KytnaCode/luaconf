@@ -1,11 +1,31 @@
 # luaconf
 
-[![tests](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml/badge.svg)](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml)
-[![Go Reference](https://pkg.go.dev/badge/kytnacode/luaconf.svg)](https://pkg.go.dev/kytnacode/luaconf)
-
 > [!NOTE]
 > I'm not a native speaker, if you found any grammar error in documentation, examples, this README
 > or anywhere else, creating an issue or submitting a PR with a fix is really appreciated.
+
+[![tests](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml/badge.svg)](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml)
+[![Go Reference](https://pkg.go.dev/badge/kytnacode/luaconf.svg)](https://pkg.go.dev/kytnacode/luaconf)
+
+<!-- START doctoc generated TOC please keep comment here to allow auto update -->
+<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
+
+- [Features](#features)
+- [Roadmap](#roadmap)
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Exposing Go values](#exposing-go-values)
+  - [Exposing Go functions](#exposing-go-functions)
+  - [Exposing Go structs as simple tables](#exposing-go-structs-as-simple-tables)
+  - [Exposing Go struct as classes](#exposing-go-struct-as-classes)
+  - [Error handling](#error-handling)
+  - [More examples](#more-examples)
+- [Contributing](#contributing)
+- [License](#license)
+
+<!-- END doctoc -->
+
+## Introduction
 
 Implement Lua-based configuration in your Go apps easily, define Lua classes as structs, exposing
 any Go function without any special form and expose and bind structs, maps, slices, strings,
