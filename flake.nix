@@ -12,9 +12,14 @@
     devShells = eachSystem (pkgs: {
       default = pkgs.mkShell {
         packages = with pkgs; [
-          go
-          golangci-lint
-          just
+          go # Tool chain.
+          just # Task runner.
+
+          # Formatters and linters.
+          golangci-lint # Go.
+          stylua # Lua.
+          rumdl # Markdown content.
+          mdsf # Markdown code blocks.
         ];
       };
     });

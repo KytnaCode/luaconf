@@ -2,6 +2,7 @@
 lint:
     golangci-lint fmt ./...
     golangci-lint run ./...
+    mdsf format --debug *.md
 
 # Run go mod tidy.
 tidy:

@@ -1,0 +1,49 @@
+version: "2"
+
+linters:
+  enable:
+    - asciicheck
+    - bidichk
+    - containedctx
+    - contextcheck
+    - durationcheck
+    - gocheckcompilerdirectives
+    - gocritic
+    - godoclint
+    - godot
+    - goprintffuncname
+    - govet
+    - importas
+    - inamedparam
+    - ineffassign
+    - intrange
+    - iotamixing
+    - lll
+    - makezero
+    - misspell
+    - modernize
+    - nakedret
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - nlreturn
+    - perfsprint
+    - prealloc
+    - predeclared
+    - reassign
+    - recvcheck
+    - tagalign
+    - unconvert
+    - unused
+    - usestdlibvars
+    - wastedassign
+    - whitespace
+  disable:
+    - staticcheck
+
+formatters:
+  enable:
+    - gci
+    - goimports
+    - gofmt
+    - gofumpt
