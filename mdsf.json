@@ -1,0 +1,24 @@
+{
+  "languages": {
+    "go": [
+      {
+        "binary": "golangci-lint",
+        "arguments": [
+          "fmt",
+          "--config=.github.golangci.yml",
+          "$PATH"
+        ]
+      },
+      {
+        "binary": "golangci-lint",
+        "arguments": [
+          "run",
+          "--fix",
+          "--config=.github.golangci.yml",
+          "$PATH"
+        ]
+      }
+    ],
+    "lua": "stylua"
+  }
+}

@@ -84,5 +84,6 @@ linters:
 formatters:
   enable:
     - gci
+    - goimports
     - gofmt
     - gofumpt
