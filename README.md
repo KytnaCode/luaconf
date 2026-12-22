@@ -64,6 +64,11 @@ func main() {
 - Easily read Lua tables with unknown and multiple key types by exposing a `map[any]typ`.
 - Schedule Lua code from strings, files or `io.Readers` for executing before sourcing configuration.
 
+## Roadmap
+
+- [] Allow read fields created from Lua in Go structs.
+- If there are some features you would like please submit an issue!
+
 ## Installation
 
 This library is a Go module and is built with Go 1.27.4. To add the module as a dependency just run:
