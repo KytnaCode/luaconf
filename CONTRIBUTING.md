@@ -14,6 +14,7 @@ To run and build the project you need:
   Markdown.
   - [stylua](https://github.com/JohnnyMorganz/StyLua) to format Lua blocks.
 - [rumdl](https://github.com/rvben/rumdl) for formatting markdown files.
+- [doctoc](https://github.com/thlorenz/doctoc) for generate Markdown TOC.
 - [just task runner](https://github.com/casey/just) to run project tasks.
 
 If you use Nix you can just execute `nix develop` to enter in the default
