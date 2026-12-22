@@ -3,12 +3,12 @@
 [![tests](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml/badge.svg)](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml)
 
 > [!NOTE]
-> I'm not a native speaker, if you found any grammar error in documentation, examples, this README or anywhere else,
-> creating an issue or submitting a PR with a fix is really appreciated.
+> I'm not a native speaker, if you found any grammar error in documentation, examples, this README
+> or anywhere else, creating an issue or submitting a PR with a fix is really appreciated.
 
-Implement Lua-based configuration in your Go apps easily, define Lua classes as structs, exposing any Go function
-without any special form and expose and bind structs, maps, slices, strings, booleans, any type of
-numbers (except `Complex`), in just one line. All as simple as:
+Implement Lua-based configuration in your Go apps easily, define Lua classes as structs, exposing
+any Go function without any special form and expose and bind structs, maps, slices, strings,
+booleans, any type of numbers (except `Complex`), in just one line. All as simple as:
 
 ```go
 package main
@@ -52,11 +52,14 @@ func main() {
 
 ## Features
 
-- Expose Go values to Lua and read its value back without manual type conversion, interaction with Lua state nor boilerplate.
-- Expose Go values in deeply nested paths without manually creating verbose struct hierarchies (ex. you can expose a
-  value at `my.deeply.nested.value` and `my`, `my.deeply` and `my.deeply.nested` tables will be created automatically).
+- Expose Go values to Lua and read its value back without manual type conversion, interaction with
+  Lua state nor boilerplate.
+- Expose Go values in deeply nested paths without manually creating verbose struct hierarchies (ex.
+  you can expose a value at `my.deeply.nested.value` and `my`, `my.deeply` and `my.deeply.nested`
+  tables will be created automatically).
 - Define classes and its fields, methods, static fields and methods as normal Go structs.
-- Automatically choose between PascalCase, camelCase, snake_case or user defined case for classes and tables methods.
+- Automatically choose between PascalCase, camelCase, snake_case or user defined case for classes
+  and tables methods.
 - Easily read Lua tables with unknown and multiple key types by exposing a `map[any]typ`.
 - Schedule Lua code from strings, files or `io.Readers` for executing before sourcing configuration.
 
@@ -72,9 +75,10 @@ go get github.com/kytnacode/luaconf@latest
 
 ### Exposing Go values
 
-All go primitives (except `complex*` and `chan`) can be exposed as Lua values using `Context.ExposeVal`, or
-`Context.ExposeSlice` and `Context.ExposeMap` for slices and maps respectively. Values passed to those function must
-be pointers (including `ExposeSlice` which accepts a `*[]any` and `ExposeMap` with `*map[any]any`).
+All go primitives (except `complex*` and `chan`) can be exposed as Lua values using
+`Context.ExposeVal`, or `Context.ExposeSlice` and `Context.ExposeMap` for slices and maps
+respectively. Values passed to those function must be pointers (including `ExposeSlice` which
+accepts a `*[]any` and `ExposeMap` with `*map[any]any`).
 
 If the passed pointer is not zero, its value will be used as initial value.
 
@@ -123,8 +127,9 @@ func main() {
 }
 ```
 
-In the example above you exposed values at `nested.path.my_int`, `string_with_val`, `my_slice` and `map_with_val`, and
-sourced Lua from a `io.Reader`, suppose that reader is reading from a file with the following content:
+In the example above you exposed values at `nested.path.my_int`, `string_with_val`, `my_slice` and
+`map_with_val`, and sourced Lua from a `io.Reader`, suppose that reader is reading from a file with
+the following content:
 
 ```lua
 nested.path.my_int = 42 -- This will set `myInt` variable in Go.
@@ -146,8 +151,8 @@ map_with_val["HelloAndWorld"] = map_with_val["Hello"] and map_with_val["World"]
 
 ### Exposing Go functions
 
-Functions can also be exposed to Lua, and them don't need to be in any particular form nor interact with Lua stack,
-they are just normal Go functions.
+Functions can also be exposed to Lua, and them don't need to be in any particular form nor interact
+with Lua stack, they are just normal Go functions.
 
 ```go
 package main
@@ -225,15 +230,17 @@ print(with_side_effects()) -- output: 2
 ```
 
 > [!WARNING]
-> Functions with side effects are not recommended as they are error-prone an annoying to debug, I would recommend you
-> to use classes if you need mutating state. It's up to you.
+> Functions with side effects are not recommended as they are error-prone an annoying to debug, I
+> would recommend you to use classes if you need mutating state. It's up to you.
 
 ### Exposing Go structs as simple tables
 
-Go structs can be exposed in two different ways, as tables with `ExposeObj` and as classes with `ExposeClass` (or `ExposeClassStatic`).
+Go structs can be exposed in two different ways, as tables with `ExposeObj` and as classes with
+`ExposeClass` (or `ExposeClassStatic`).
 
-In the former, the struct acts just as a *container* of fields and functions. `ExposeObj` accept a third argument,
-a method exposer, it allows choosing which methods are exposed to Lua and their names, leave nil to expose none.
+In the former, the struct acts just as a *container* of fields and functions. `ExposeObj` accept a
+third argument, a method exposer, it allows choosing which methods are exposed to Lua and their
+names, leave nil to expose none.
 
 ```go
 package main
@@ -505,13 +512,14 @@ person.birthday() -- And now 17 y/o.
 ```
 
 > [!WARNING]
-> Static methods supports mutating static fields, this may be used as a sort of singleton, but for the same reasons
-> stated in functions example, I cannot recommend it. It's up to you.
+> Static methods supports mutating static fields, this may be used as a sort of singleton, but for
+> the same reasons stated in functions example, I cannot recommend it. It's up to you.
 
 ### Error handling
 
-You surely have noticed that most of `Context` methods, including all `Expose*` methods don't return errors. For
-simplifying the API all errors are stored and returned when calling `Source`. You can handle them like this:
+You surely have noticed that most of `Context` methods, including all `Expose*` methods don't return
+errors. For simplifying the API all errors are stored and returned when calling `Source`. You can
+handle them like this:
 
 ```go
 package main
@@ -570,7 +578,8 @@ For more usage examples check [examples folder](./examples)
 
 ## Contributing
 
-Any help is appreciated, for more information about contributing check [CONTRIBUTING.md](./CONTRIBUTING.md).
+Any help is appreciated, for more information about contributing check
+[CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 

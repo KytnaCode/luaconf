@@ -1,0 +1,26 @@
+# Global configuration options
+[global]
+exclude = [
+  # Common directories to exclude
+  ".git",
+  ".github",
+
+  "CHANGELOG.md",
+]
+
+respect-gitignore = true
+
+flavor = "gfm"
+
+[MD004]
+style = "dash" # Unordered list style (asterisk, plus, dash, consistent)
+
+[MD007]
+indent = 2 # Unordered list indentation
+
+[MD013]
+line-length = 100   # Line length
+code-blocks = false # Exclude code blocks from line length check
+tables = false      # Exclude tables from line length check
+headings = true     # Include headings in line length check
+reflow = true       # Fix long lines
