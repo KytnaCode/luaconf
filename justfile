@@ -4,6 +4,7 @@ lint:
     golangci-lint run ./...
     rumdl fmt 
     mdsf format --debug *.md
+    doctoc README.md
 
 # Run go mod tidy.
 tidy:

@@ -20,6 +20,7 @@
           stylua # Lua.
           rumdl # Markdown content.
           mdsf # Markdown code blocks.
+          doctoc # Generate Markdown TOC.
         ];
       };
     });
