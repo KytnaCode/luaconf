@@ -1,6 +1,7 @@
 # luaconf
 
 [![tests](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml/badge.svg)](https://github.com/KytnaCode/luaconf/actions/workflows/check.yml)
+[![Go Reference](https://pkg.go.dev/badge/kytnacode/luaconf.svg)](https://pkg.go.dev/kytnacode/luaconf)
 
 > [!NOTE]
 > I'm not a native speaker, if you found any grammar error in documentation, examples, this README
