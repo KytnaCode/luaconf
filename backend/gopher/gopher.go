@@ -9,7 +9,7 @@ import (
 
 	"github.com/kytnacode/luaconf/backend"
 	"github.com/kytnacode/luaconf/backend/custom"
-	"github.com/yuin/gopher-lua"
+	lua "github.com/yuin/gopher-lua"
 )
 
 // scheduler preallocated capacity. TODO: choose a sensible default.

@@ -237,7 +237,10 @@ func (ctx *Context) DoReader(reader io.Reader) {
 }
 
 // ExposeObj exposes a Go struct as a plain Lua table, obj must be a pointer, once [Context.Source] called it will
-// contain fields written in Lua configuration:
+// contain fields written in Lua configuration. It returns an [ExposeError] with kind [ErrKindNoRootNode] with
+// called with an empty path.
+//
+// Example:
 //
 //	type MyStruct struct {
 //	  MyField string // This field will be exposed as "MyField"
@@ -263,6 +266,12 @@ func (ctx *Context) DoReader(reader io.Reader) {
 //	  c.ExposeObj("my.cool.path", &myStruct, luaconf.MethodsAll(luaconf.SnakeCase))
 //	}
 func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, obj, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	reflectVal := reflect.ValueOf(obj)
 	if reflectVal.Kind() != reflect.Pointer {
 		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, obj, ErrKindExpectedPointer, nil))
@@ -283,7 +292,9 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 }
 
 // ExposeClass exposes a Go struct as a Lua class, class must be a pointer, [Context.Source] will write fields set
-// by Lua back to class:
+// by Lua back to class. It returns an [ExposeError] with kind [ErrKindNoRootNode] with called with an empty path.
+//
+// Example:
 //
 //	type MyStruct struct {
 //	  MyField string // This field will be exposed as "MyField"
@@ -310,6 +321,12 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 //
 // For more detailed examples see `classes` example.
 func (ctx *Context) ExposeClass(path string, class, static any, methodExposer MethodExposer) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, class, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	staticMethods := reflect.ValueOf(static)
 	if !staticMethods.IsValid() {
 		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
@@ -331,7 +348,8 @@ func (ctx *Context) ExposeClass(path string, class, static any, methodExposer Me
 
 // ExposeClassStatic exposes a Go struct as a Lua class (using metatables) using a different [MethodExposer] for
 // static and non-static methods, if your expose rule and naming conventions are the same for both use
-// [Context.ExposeClass] instead.
+// [Context.ExposeClass] instead. It returns an [ExposeError] with kind [ErrKindNoRootNode] with called with an
+// empty path.
 //
 // Usage is the same as [Context.ExposeClass] but the possibility of using different exposers, for an example see its
 // documentation.
@@ -342,6 +360,12 @@ func (ctx *Context) ExposeClassStatic(
 	methodExposer,
 	staticMethodExposer MethodExposer,
 ) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, class, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	staticMethods := reflect.ValueOf(static)
 	if !staticMethods.IsValid() {
 		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
@@ -363,7 +387,10 @@ func (ctx *Context) ExposeClassStatic(
 
 // ExposeVal exposes and binds a Go primitive non-slice and non-map as a Lua value, if its value is changed from Lua,
 // whether it's from a method like [Context.DoString], or from sourcing configuration, the changes will be written
-// back after calling [Context.Source]:
+// back after calling [Context.Source]. It returns an [ExposeError] with kind [ErrKindNoRootNode] with called
+// with an empty path.
+//
+// Example:
 //
 //	var got string
 //
@@ -377,6 +404,12 @@ func (ctx *Context) ExposeClassStatic(
 //
 //	// Changes were written back, `got` is now 'hello world'.
 func (ctx *Context) ExposeVal[T Value](path string, val *T) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -386,7 +419,8 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 }
 
 // ExposeSlice exposes and binds a Go slice as a Lua table. If its value is changed from Lua it will be written back as
-// described in [Context.ExposeVal] documentation.
+// described in [Context.ExposeVal] documentation. It returns an [ExposeError] with kind [ErrKindNoRootNode] with
+// called with an empty path.
 //
 // Accepts a [MethodExposer] that is used for slice elements and its descendants. For non-struct elements it's no-op.
 // Can safely be set to nil, and it will use default method exposer if [Context] found a struct element.
@@ -405,6 +439,12 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 //
 // TODO: Remove primitive value constraint.
 func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer MethodExposer) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -414,7 +454,8 @@ func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer Meth
 }
 
 // ExposeMap exposes and binds a Go map as a Lua table. If its value is changed from Lua it will be written back as
-// described in [Context.ExposeVal] documentation.
+// described in [Context.ExposeVal] documentation. It returns an [ExposeError] with kind [ErrKindNoRootNode]
+// with called with an empty path.
 //
 // Accepts a [MethodExposer] that is used for map keys and elements and their descendants. For non-struct
 // keys/elements it's no-op. Can safely be set to nil, and it will use default method exposer if [Context] found a
@@ -422,6 +463,12 @@ func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer Meth
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer MethodExposer) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -434,6 +481,8 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer
 // [Context.ExposeVal], [Context.ExposeSlice], [Context.ExposeMap], [Context.ExposeObj], [Context.ExposeClass]
 // or [Context.ExposeClassStatic] methods.
 //
+// It returns an [ExposeError] with kind [ErrKindNoRootNode] with called with an empty path.
+//
 // It DOES NOT make the Lua value read-only.
 //
 // Example:
@@ -442,6 +491,12 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer
 //
 //	// Now π is available from Lua as `consts.pi`.
 func (ctx *Context) ExposeConst(path string, val any) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: false})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -452,7 +507,8 @@ func (ctx *Context) ExposeConst(path string, val any) {
 
 // ExposeFunc exposes a Go function to Lua. Functions don't need to be of a particular form, any function
 // can be exposed as its parameters and outputs are primitive values, slices, maps, structs made from supported
-// types, interfaces, nil or pointers.
+// types, interfaces, nil or pointers. It returns an [ExposeError] with kind [ErrKindNoRootNode] with called
+// with an empty path.
 //
 // Functions with side effects can be exposed, but may introduce undefined behavior and be annoying to use, I advise
 // you to keep exposed functions *pure* (as in functional programming) and for functions with side effects use
@@ -474,6 +530,12 @@ func (ctx *Context) ExposeConst(path string, val any) {
 //
 //	// Now you can call `greet({ name = "Some Name" })` from Lua.
 func (ctx *Context) ExposeFunc(path string, fn any) {
+	if path == "" {
+		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, fn, ErrKindNoRootNode, nil))
+
+		return
+	}
+
 	reflectVal := reflect.ValueOf(fn)
 	if reflectVal.Kind() != reflect.Func {
 		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, fn, ErrKindExpectedFunction, nil))
