@@ -24,9 +24,6 @@ var (
 	// ErrInvalidValue is returned if trying to assign a not valid value to a table or value node.
 	ErrInvalidValue = errors.New("invalid value")
 
-	// ErrNoRootNode is returned when trying to assign a value to root node.
-	ErrNoRootNode = errors.New("could not assign a value to root path")
-
 	// ErrUnsupportedType is returned when a type is not supported to be exposed to Lua.
 	ErrUnsupportedType = errors.New("unsupported type")
 )

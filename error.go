@@ -60,8 +60,6 @@ func backendToExposeErr(path string, val any, err error) *ExposeError {
 		kind = ErrKindNotImplemented
 	case errors.Is(err, backend.ErrInvalidValue):
 		kind = ErrKindInvalidValue
-	case errors.Is(err, backend.ErrNoRootNode):
-		kind = ErrKindNoRootNode
 	case errors.Is(err, backend.ErrUnsupportedType):
 		kind = ErrKindUnsupportedType
 	default:

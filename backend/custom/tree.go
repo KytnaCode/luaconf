@@ -56,17 +56,11 @@ func (t *ExposeTree) Kind() ExposeNodeKind {
 
 // SetPath exposes the given Go value at the given path.
 //
-// It returns [ErrNoRootNode] if called with an empty [Path]. Resolves pointer types to its pointing type (even with
-// multiple levels of indirection).
-//
-//	.
+// It mustn't be called with an empty [Path] or may cause undefined behavior. Resolves pointer types to its pointing
+// type (even with multiple levels of indirection).
 //
 // Implements [ExposeNode].
 func (t *ExposeTree) SetPath(path Path, value reflect.Value, opts *backend.ExposeOptions) error {
-	if len(path) == 0 {
-		return backend.ErrNoRootNode
-	}
-
 	_, ok := t.Nodes[path[0]]
 	if !ok {
 		var node ExposeNode

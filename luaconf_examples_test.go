@@ -88,5 +88,5 @@ func ExampleContext_error_handling() {
 
 	// output:
 	// ERROR: path=parent.child   kind=ErrKindBackendError  : children not supported
-	// ERROR: path=               kind=ErrKindNoRootNode    : could not assign a value to root path
+	// ERROR: path=               kind=ErrKindNoRootNode    : <nil>
 }
