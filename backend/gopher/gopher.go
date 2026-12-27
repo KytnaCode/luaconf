@@ -16,9 +16,6 @@ import (
 const schedulerCap = 0
 
 var (
-	// ErrLuaFunctionToGoConversion is returned if trying to convert a Lua function to a Go function.
-	ErrLuaFunctionToGoConversion = errors.New("could not convert a Lua function into a Go one")
-
 	// ErrPointerMethodsNotSupported indicates a struct with a non-nil [MethodExposer] has pointer methods.
 	ErrPointerMethodsNotSupported = errors.New("pointer receiving methods in non-class tables are not supported")
 
@@ -41,7 +38,12 @@ type Backend struct {
 	converter  *converter
 
 	// Handles are pointers exposed from Go, they should have their values updated after source Lua config.
-	handles map[string]any
+	handles map[string]handle
+}
+
+type handle struct {
+	handle any
+	meta   backend.ValueMetadata
 }
 
 // Option is an option for the [Backend].
@@ -79,7 +81,7 @@ func New(opts ...Option) *Backend {
 		state:      L,
 		exposeTree: custom.NewExposeTree(),
 		scheduler:  custom.NewScheduler(schedulerCap),
-		handles:    make(map[string]any),
+		handles:    make(map[string]handle),
 		converter:  newConverter(L, make(map[reflect.Type]struct{})),
 	}
 }
@@ -113,9 +115,16 @@ func (b *Backend) DoFile(path string) error {
 
 // Expose exposes a value at the given path. Implements [Backend].
 func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) error {
+	p := custom.PathFromString(path)
+
+	meta := b.createMeta(p, opts)
+
 	if opts != nil {
 		if opts.Handle {
-			b.handles[path] = val
+			b.handles[path] = handle{
+				handle: val,
+				meta:   meta,
+			}
 		}
 
 		if opts.Static.IsValid() && custom.PointerInnerType(opts.Static.Type()).Kind() != reflect.Struct {
@@ -129,8 +138,6 @@ func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) erro
 	if err := b.validate(reflectVal); err != nil {
 		return err
 	}
-
-	p := custom.PathFromString(path)
 
 	return b.exposeTree.SetPath(p, reflectVal, opts)
 }
@@ -190,7 +197,7 @@ func (b *Backend) Source(mainFile io.Reader) error {
 
 	// Retrieve configuration values from Lua and write it to handles.
 	for rawPath, handle := range b.handles {
-		reflectHandle := reflect.ValueOf(handle)
+		reflectHandle := reflect.ValueOf(handle.handle)
 
 		path := custom.PathFromString(rawPath)
 
@@ -201,7 +208,7 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		rootVal := b.state.GetGlobal(path[0])
 
 		if len(path) == 1 { // Handle is for a root node.
-			err = b.setHandle(reflectHandle, rootVal)
+			err = b.setHandle(reflectHandle, rootVal, handle.meta)
 			errs = errors.Join(errs, err)
 
 			continue
@@ -216,7 +223,7 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		val, err := b.getVal(path[2:], child)
 		errs = errors.Join(errs, err)
 
-		err = b.setHandle(reflectHandle, val)
+		err = b.setHandle(reflectHandle, val, handle.meta)
 		errs = errors.Join(errs, err)
 	}
 
@@ -261,31 +268,37 @@ func (b *Backend) getVal(path custom.Path, parent lua.LValue) (lua.LValue, error
 	return b.getVal(path[1:], val)
 }
 
+func (b *Backend) createMeta(path custom.Path, opts *backend.ExposeOptions) backend.ValueMetadata {
+	var (
+		methExposer         backend.MethodExposer
+		staticMethods       reflect.Value
+		staticMethodExposer backend.MethodExposer
+	)
+
+	if opts != nil {
+		methExposer = opts.MethodExposer
+		staticMethods = opts.Static
+		staticMethodExposer = opts.StaticMethodExposer
+	} else {
+		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
+	}
+
+	meta := backend.ValueMetadata{
+		MethodExposer:       methExposer,
+		Depth:               len(path),
+		StaticMethods:       staticMethods,
+		StaticMethodExposer: staticMethodExposer,
+	}
+
+	return meta
+}
+
 func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LValue, error) {
 	switch n := node.(type) {
 	case *custom.ExposeTableNode:
 		var table *lua.LTable
 
-		var (
-			methExposer         backend.MethodExposer
-			staticMethods       reflect.Value
-			staticMethodExposer backend.MethodExposer
-		)
-
-		if n.Options != nil {
-			methExposer = n.Options.MethodExposer
-			staticMethods = n.Options.Static
-			staticMethodExposer = n.Options.StaticMethodExposer
-		} else {
-			staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
-		}
-
-		meta := backend.ValueMetadata{
-			MethodExposer:       methExposer,
-			Depth:               len(path),
-			StaticMethods:       staticMethods,
-			StaticMethodExposer: staticMethodExposer,
-		}
+		meta := b.createMeta(path, n.Options)
 
 		if n.Value != nil { // If table has a value
 			val := custom.PointerInnerValue(*n.Value)
@@ -351,15 +364,7 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 
 		return table, nil
 	case *custom.ExposeFunctionNode:
-		var methExposer backend.MethodExposer
-		if n.Options != nil {
-			methExposer = n.Options.MethodExposer
-		}
-
-		meta := backend.ValueMetadata{
-			MethodExposer: methExposer,
-			Depth:         len(path),
-		}
+		meta := b.createMeta(path, n.Options)
 
 		luaFn, err := b.converter.toLuaFunc(n.Value, meta)
 		if err != nil {
@@ -373,6 +378,8 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 		}
 
 		values := make(map[any]lua.LValue)
+
+		meta.Depth++
 
 		for segment, child := range n.Children {
 			c, err := b.exposeNode(path[1:], child)
@@ -454,7 +461,7 @@ func (b *Backend) exposeNode(path custom.Path, node custom.ExposeNode) (lua.LVal
 	}
 }
 
-func (b *Backend) setHandle(handle reflect.Value, luaVal lua.LValue) error {
+func (b *Backend) setHandle(handle reflect.Value, luaVal lua.LValue, meta backend.ValueMetadata) error {
 	handleE := handle.Elem()
 
 	if !handleE.CanSet() {
@@ -462,7 +469,7 @@ func (b *Backend) setHandle(handle reflect.Value, luaVal lua.LValue) error {
 		return fmt.Errorf("handle values must be pointers: %w", backend.ErrInvalidState)
 	}
 
-	val, err := b.converter.toGo(luaVal, handleE.Type())
+	val, err := b.converter.toGo(luaVal, handleE.Type(), meta)
 	if err != nil {
 		return err
 	}

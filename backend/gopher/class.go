@@ -259,7 +259,7 @@ func (d *classDefinition) classNewIndex() lua.LGFunction {
 
 			fieldE := custom.PointerInnerValue(fieldVal)
 
-			goVal, err := d.c.toGo(val, fieldE.Type())
+			goVal, err := d.c.toGo(val, fieldE.Type(), d.meta)
 			if err != nil {
 				l.ArgError(3, "could not convert parse Lua value")
 			}

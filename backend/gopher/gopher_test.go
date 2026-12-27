@@ -1527,3 +1527,99 @@ func TestGopherBackendShouldSetDeeplyNestedPaths(t *testing.T) {
 		t.Fatalf("expected result to be '%v', got '%v'", expected, got)
 	}
 }
+
+func TestGopherBackendShouldSetShouldExposeFunctionsAsHandles(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	expectedGreet := func(name string) string {
+		return "Hello " + name
+	}
+
+	var gotGreet func(string) string
+
+	err := back.Expose("expected", expectedGreet, &backend.ExposeOptions{Handle: false})
+	if err != nil {
+		t.Fatalf("could not expose path: %v", err)
+	}
+
+	err = back.Expose("got", &gotGreet, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose function handle: %v", err)
+	}
+
+	const mainFileContent = `
+	got = function(name)
+		return expected(name)
+	end
+	`
+
+	mainFile := strings.NewReader(mainFileContent)
+
+	if err := back.Source(mainFile); err != nil {
+		t.Fatalf("could not source Lua configuration: %v", err)
+	}
+
+	const name = "Arya"
+
+	expectedGreetResult := expectedGreet(name)
+	gotGreetResult := gotGreet(name)
+
+	if gotGreetResult != expectedGreetResult {
+		t.Fatalf("expected result to be '%v', got '%v'", expectedGreetResult, gotGreetResult)
+	}
+}
+
+func TestGopherBackendShouldSetShouldExposeVariadicFunctionsAsHandles(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	expectedGreetAll := func(names ...string) string {
+		return "Hello " + strings.Join(names, ",")
+	}
+
+	var gotGreetAll func(...string) string
+
+	err := back.Expose("expected", expectedGreetAll, &backend.ExposeOptions{Handle: false})
+	if err != nil {
+		t.Fatalf("could not expose path: %v", err)
+	}
+
+	err = back.Expose("got", &gotGreetAll, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose function handle: %v", err)
+	}
+
+	const mainFileContent = `
+	got = function(...)
+		return expected(...)
+	end
+	`
+
+	mainFile := strings.NewReader(mainFileContent)
+
+	if err := back.Source(mainFile); err != nil {
+		t.Fatalf("could not source Lua configuration: %v", err)
+	}
+
+	names := []string{"Arya", "Sam", "Mich", "Ana"}
+
+	expectedGreetResult := expectedGreetAll(names...)
+	gotGreetResult := gotGreetAll(names...)
+
+	if gotGreetResult != expectedGreetResult {
+		t.Fatalf("expected result to be '%v', got '%v'", expectedGreetResult, gotGreetResult)
+	}
+}

@@ -1,7 +1,6 @@
 package gopher
 
 import (
-	"errors"
 	"fmt"
 	"reflect"
 
@@ -36,7 +35,7 @@ type fieldData struct {
 	Omit  custom.FieldTagOmit
 }
 
-func (c *converter) toGo(luaVal lua.LValue, typ reflect.Type) (reflect.Value, error) {
+func (c *converter) toGo(luaVal lua.LValue, typ reflect.Type, meta backend.ValueMetadata) (reflect.Value, error) {
 	outType := custom.PointerInnerType(typ)
 
 	switch v := luaVal.(type) {
@@ -47,16 +46,102 @@ func (c *converter) toGo(luaVal lua.LValue, typ reflect.Type) (reflect.Value, er
 	case lua.LNumber:
 		return reflect.ValueOf(float64(v)).Convert(outType), nil
 	case *lua.LFunction:
-		return reflect.Value{}, ErrLuaFunctionToGoConversion
+		return c.funcToGo(v, outType, meta)
 	case *lua.LUserData:
 		return c.userdataToGo(v, outType)
 	case *lua.LTable:
-		return c.tableToGo(v, outType)
+		return c.tableToGo(v, outType, meta)
 	case *lua.LNilType:
 		return reflect.Zero(typ), nil
 	default:
 		return reflect.Value{}, backend.ErrInvalidState
 	}
+}
+
+func (c *converter) funcToGo(v *lua.LFunction, fnType reflect.Type, meta backend.ValueMetadata) (reflect.Value, error) {
+	fn := reflect.MakeFunc(fnType, func(args []reflect.Value) (results []reflect.Value) {
+		isErr := fnType.Out(fnType.NumOut() - 1).Implements(reflect.TypeFor[error]())
+
+		gotResults := make([]reflect.Value, fnType.NumOut())
+
+		luaArgs := make([]lua.LValue, 0, len(args))
+
+		for i := range args {
+			if fnType.IsVariadic() && i == fnType.NumIn()-1 {
+				lastArg := args[len(args)-1]
+
+				for i := range lastArg.Len() {
+					goVal := lastArg.Index(i)
+
+					luaVal, err := c.toLua(goVal, meta)
+					if err != nil {
+						if isErr {
+							functionErrorReturn(gotResults, fnType, err)
+
+							return gotResults
+						}
+
+						panic(err)
+					}
+
+					luaArgs = append(luaArgs, luaVal)
+				}
+
+				break
+			}
+
+			goVal := args[i]
+
+			luaVal, err := c.toLua(goVal, meta)
+			if err != nil {
+				if isErr {
+					functionErrorReturn(gotResults, fnType, err)
+
+					return gotResults
+				}
+
+				panic(err)
+			}
+
+			luaArgs = append(luaArgs, luaVal)
+		}
+
+		err := c.state.CallByParam(lua.P{
+			Fn:      v,
+			NRet:    fnType.NumOut(),
+			Protect: isErr,
+		}, luaArgs...)
+		if err != nil {
+			functionErrorReturn(gotResults, fnType, fmt.Errorf("could not call Lua function: %w", err))
+
+			return gotResults
+		}
+
+		meta.Depth++
+
+		for i := range fnType.NumOut() {
+			luaOut := c.state.Get(-i - 1) // Negative 1-index based: -(i+1) = -i-1.
+
+			outType := fnType.Out(i)
+
+			outVal, err := c.toGo(luaOut, outType, meta)
+			if err != nil {
+				if isErr {
+					functionErrorReturn(gotResults, fnType, fmt.Errorf("could not convert Lua output into Go value: %w", err))
+
+					return gotResults
+				}
+
+				panic(fmt.Errorf("could not convert Lua output into Go value: %w", err))
+			}
+
+			gotResults[i] = outVal
+		}
+
+		return gotResults
+	})
+
+	return fn, nil
 }
 
 func (c *converter) userdataToGo(v *lua.LUserData, typ reflect.Type) (reflect.Value, error) {
@@ -95,10 +180,16 @@ func (c *converter) userdataToGo(v *lua.LUserData, typ reflect.Type) (reflect.Va
 }
 
 // typ MUST be a struct.
-func (c *converter) tableToGoStruct(v *lua.LTable, typ reflect.Type) (reflect.Value, error) {
+func (c *converter) tableToGoStruct(
+	v *lua.LTable,
+	typ reflect.Type,
+	meta backend.ValueMetadata,
+) (reflect.Value, error) {
 	got, gotE := newPointer(typ)
 
 	fieldNames := make(map[string]fieldData, gotE.NumField())
+
+	meta.Depth++
 
 	for i := range gotE.NumField() {
 		field := gotE.Type().Field(i)
@@ -138,11 +229,7 @@ func (c *converter) tableToGoStruct(v *lua.LTable, typ reflect.Type) (reflect.Va
 			return
 		}
 
-		value, err := c.toGo(l2, fieldData.Field.Type)
-		if errors.Is(err, ErrLuaFunctionToGoConversion) {
-			return
-		}
-
+		value, err := c.toGo(l2, fieldData.Field.Type, meta)
 		if err != nil {
 			finalErr = err
 
@@ -170,7 +257,7 @@ func (c *converter) tableToGoStruct(v *lua.LTable, typ reflect.Type) (reflect.Va
 }
 
 // typ MUST be a slice.
-func (c *converter) tableToGoSlice(v *lua.LTable, typ reflect.Type) (reflect.Value, error) {
+func (c *converter) tableToGoSlice(v *lua.LTable, typ reflect.Type, meta backend.ValueMetadata) (reflect.Value, error) {
 	got, gotE := newPointer(typ)
 
 	gotE.Set(reflect.MakeSlice(gotE.Type(), v.Len(), v.Len()))
@@ -201,7 +288,7 @@ func (c *converter) tableToGoSlice(v *lua.LTable, typ reflect.Type) (reflect.Val
 
 		var elemValue reflect.Value
 
-		elemValue, err = c.toGo(l2, gotE.Type().Elem())
+		elemValue, err = c.toGo(l2, gotE.Type().Elem(), meta)
 		if err != nil {
 			return
 		}
@@ -216,7 +303,7 @@ func (c *converter) tableToGoSlice(v *lua.LTable, typ reflect.Type) (reflect.Val
 	return got.Elem(), nil
 }
 
-func (c *converter) tableToGoMap(v *lua.LTable, typ reflect.Type) (reflect.Value, error) {
+func (c *converter) tableToGoMap(v *lua.LTable, typ reflect.Type, meta backend.ValueMetadata) (reflect.Value, error) {
 	typInner := custom.PointerInnerType(typ)
 
 	var mapType reflect.Type
@@ -242,7 +329,7 @@ func (c *converter) tableToGoMap(v *lua.LTable, typ reflect.Type) (reflect.Value
 		var gotKey reflect.Value
 
 		// luaToValue returns the inner primitive value.
-		gotKey, err = c.toGo(l1, mapType.Key())
+		gotKey, err = c.toGo(l1, mapType.Key(), meta)
 		if err != nil {
 			return
 		}
@@ -254,7 +341,7 @@ func (c *converter) tableToGoMap(v *lua.LTable, typ reflect.Type) (reflect.Value
 
 		var elemValue reflect.Value
 
-		elemValue, err = c.toGo(l2, mapType.Elem())
+		elemValue, err = c.toGo(l2, mapType.Elem(), meta)
 		if err != nil {
 			return
 		}
@@ -281,14 +368,14 @@ func (c *converter) tableToGoMap(v *lua.LTable, typ reflect.Type) (reflect.Value
 	return got.Elem(), nil
 }
 
-func (c *converter) tableToGo(v *lua.LTable, typ reflect.Type) (reflect.Value, error) {
+func (c *converter) tableToGo(v *lua.LTable, typ reflect.Type, meta backend.ValueMetadata) (reflect.Value, error) {
 	switch typ.Kind() {
 	case reflect.Struct:
-		return c.tableToGoStruct(v, typ)
+		return c.tableToGoStruct(v, typ, meta)
 	case reflect.Slice:
-		return c.tableToGoSlice(v, typ)
+		return c.tableToGoSlice(v, typ, meta)
 	case reflect.Map, reflect.Interface:
-		return c.tableToGoMap(v, typ)
+		return c.tableToGoMap(v, typ, meta)
 	default:
 		return reflect.Value{},
 			fmt.Errorf("expected handle to be the type struct, slice, map or any: %w", backend.ErrInvalidState)
@@ -479,6 +566,8 @@ func (c *converter) toLuaFunc(
 
 	fnTyp := fn.Type()
 
+	meta.Depth++
+
 	// Improve function checks to prevent runtime errors.
 
 	return func(l *lua.LState) int {
@@ -504,7 +593,7 @@ func (c *converter) toLuaFunc(
 
 			argPtr := reflect.New(arg)
 
-			argVal, err := c.toGo(l.Get(i+1), arg)
+			argVal, err := c.toGo(l.Get(i+1), arg, meta)
 			if err != nil {
 				l.Error(lua.LString(fmt.Sprintf("could not call function: %v", err)), 2) // TODO: Improve error handling.
 			}
@@ -515,8 +604,6 @@ func (c *converter) toLuaFunc(
 		}
 
 		out := fn.Call(args)
-
-		meta.Depth++
 
 		for _, outValue := range out {
 			outTyp := custom.PointerInnerType(outValue.Type())
@@ -568,4 +655,14 @@ func getOrNil(gotPtr, raw reflect.Value) {
 			return
 		}
 	}
+}
+
+func functionErrorReturn(outs []reflect.Value, fnType reflect.Type, err error) {
+	for i := range fnType.NumOut() - 1 {
+		outType := fnType.Out(i)
+
+		outs[i] = reflect.Zero(outType)
+	}
+
+	outs[fnType.NumOut()-1] = reflect.ValueOf(err)
 }
