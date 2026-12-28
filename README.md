@@ -20,6 +20,7 @@
   - [Exposing Go structs as simple tables](#exposing-go-structs-as-simple-tables)
   - [Exposing Go struct as classes](#exposing-go-struct-as-classes)
   - [Error handling](#error-handling)
+  - [Lua Module](#lua-module)
   - [More examples](#more-examples)
 - [Contributing](#contributing)
 - [License](#license)
@@ -596,6 +597,54 @@ func main() {
 		// Returned error should ALWAYS be of type `luaconf.Errors`, but you may want to handle this case to prevent
 		// a possible bug making your program get into a invalid state.
 	}
+}
+```
+
+### Lua Module
+
+Lua modules are files that end with a global scope return statement. You can bind any type of value
+to main file's return by exposing it at `luaconf.BindModule` (or just the empty path).
+
+```go
+package main
+
+import (
+	"io"
+
+	"github.com/kytnacode/luaconf"
+	"github.com/kytnacode/luaconf/backend/gopher"
+)
+
+type MyConfig struct {
+	Name string `luaconf:"name"`
+	Age  uint   `luaconf:"age"`
+}
+
+func main() {
+	// Read main file from any source.
+	var mainFile io.Reader
+
+	c := luaconf.New(gopher.New())
+	defer c.Close()
+
+	var got MyConfig
+
+	c.ExposeObj(luaconf.BindModule, &got, nil)
+
+	if err := c.Source(mainFile); err != nil {
+		panic(err)
+	}
+
+	// Module's return is now written into `got`.
+}
+```
+
+And the corresponding Lua config:
+
+```lua
+return {
+	name = "Arya",
+	age = 18,
 }
 ```
 

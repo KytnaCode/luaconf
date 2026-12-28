@@ -87,3 +87,36 @@ func ExampleContext_error_handling() {
 	// output:
 	// ERROR: path=parent.child   kind=ErrKindBackendError  : children not supported
 }
+
+func ExampleContext_return_value() {
+	c := luaconf.New(gopher.New()) // Use gopher backend.
+	defer c.Close()
+
+	type MyConfig struct {
+		Name string `luaconf:"name"`
+		Age  uint   `luaconf:"age"`
+	}
+
+	var got MyConfig
+
+	// Exposing at `luaconf.BindModule` (or the empty path) will bind the passed variable to module's return.
+	c.ExposeObj(luaconf.BindModule, &got, nil)
+
+	// Source configuration
+	mainFile := strings.NewReader(`
+	return {
+		name = "Arya",
+		age = 18,
+	}
+	`)
+
+	err := c.Source(mainFile)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Printf("got.name=%v got.age=%v\n", got.Name, got.Age)
+
+	// output:
+	// got.name=Arya got.age=18
+}

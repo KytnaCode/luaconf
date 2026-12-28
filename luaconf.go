@@ -11,6 +11,22 @@ import (
 	"github.com/kytnacode/luaconf/internal/caseconv"
 )
 
+// BindModule when used as expose path, indicates to bind variable to configuration return value:
+//
+//		c := luaconf.New(gopher.New())
+//	 defer c.Close()
+//
+//	 var got int
+//
+//	 c.ExposeVal(luaconf.BindModule, &got)
+//
+//	 if err := c.Source(strings.NewReader("return 42")); err != nil {
+//	 	// Error handling...
+//		}
+//
+//	 // `got` is now `42`.
+const BindModule = ""
+
 // Backend is used to execute Lua code and expose data from Go.
 type Backend = backend.Backend
 
