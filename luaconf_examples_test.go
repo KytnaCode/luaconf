@@ -46,6 +46,36 @@ func ExampleContext() {
 	// myString="hello world" mySlice=[1 1 2 3 5 8 13] myStruct.Greet="hello again"
 }
 
+func ExampleContext_ExposeFunc_functionHandle() {
+	c := luaconf.New(gopher.New())
+	defer c.Close()
+
+	// Register a destination for the Lua function, not a Go callback.
+	var greet func(string) string
+	// If destination variable already has a value it'll be used as initial value.
+	// greet := func(name string) { return "Hi " + name }
+
+	c.ExposeFunc("greet", &greet)
+
+	config := strings.NewReader(`
+		local prefix = "Hello, "
+		function greet(name)
+			return prefix .. name .. "!"
+		end
+	`)
+
+	if err := c.Source(config); err != nil {
+		panic(err)
+	}
+
+	// Call the handle while the context is still open.
+	fmt.Println(greet("Ada"))
+	fmt.Println(greet("Sam"))
+	// Output:
+	// Hello, Ada!
+	// Hello, Sam!
+}
+
 func ExampleContext_error_handling() {
 	c := luaconf.New(gopher.New()) // Use gopher backend.
 	defer c.Close()

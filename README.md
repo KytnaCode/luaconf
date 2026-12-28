@@ -17,6 +17,7 @@
 - [Usage](#usage)
   - [Exposing Go values](#exposing-go-values)
   - [Exposing Go functions](#exposing-go-functions)
+  - [Calling Lua functions from Go](#calling-lua-functions-from-go)
   - [Exposing Go structs as simple tables](#exposing-go-structs-as-simple-tables)
   - [Exposing Go struct as classes](#exposing-go-struct-as-classes)
   - [Error handling](#error-handling)
@@ -260,6 +261,23 @@ print(with_side_effects()) -- output: 2
 > [!WARNING]
 > Functions with side effects are not recommended as they are error-prone an annoying to debug, I
 > would recommend you to use classes if you need mutating state. It's up to you.
+
+### Calling Lua functions from Go
+
+`Context.ExposeFunc` works in both directions. Pass a Go function to let Lua call
+it, or pass a pointer to a function variable to call a Lua function from Go:
+
+1. Declare a Go variable with the matching signature, e.g. `var greet func(string) string`.
+2. Register the variable with `c.ExposeFunc("greet", &greet)`.
+3. Call `c.Source` with a script that defines `greet` at the registered path.
+   After it succeeds, call `greet("Ada")` before closing the context.
+
+The [runnable example](luaconf_examples_test.go) defines the greeting in Lua
+and reuses it for two names. Run it from the repository root:
+
+```sh
+go test . -run '^ExampleContext_ExposeFunc_functionHandle$' -v
+```
 
 ### Exposing Go structs as simple tables
 
