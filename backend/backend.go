@@ -73,6 +73,24 @@ type Backend interface {
 	Source(mainFile io.Reader) error
 }
 
+// FileSourcer should be implemented for [Backend]s that allow to source configuration from files. [luaconf.Context]
+// will use it if exists, otherwise it will use a fallback implement with `Source` method.
+//
+// Only implement this if your backend support sourcing files efficiently, otherwise let [luaconf.Context] use its
+// fallback implementation.
+type FileSourcer interface {
+	SourceFile(mainFilePath string) error
+}
+
+// StringSourcer should be implemented for [Backend]s that allow to source configuration from strings. [luaconf.Context]
+// will use it if exists, otherwise it will use a fallback implement with `Source` method.
+//
+// Only implement this if your backend support sourcing strings efficiently, otherwise let [luaconf.Context] use its
+// fallback implementation.
+type StringSourcer interface {
+	SourceString(mainFileContent string) error
+}
+
 // FileExecutor should be implemented for [Backend]s that allow to execute Lua from files. [luaconf.Context] will use
 // it if exists, otherwise it will use a fallback implementation with `DoString` method.
 //

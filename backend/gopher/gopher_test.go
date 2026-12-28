@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -1646,5 +1647,68 @@ func TestGopherBackendShouldExposeReturn(t *testing.T) {
 
 	if got != expected {
 		t.Fatalf("expected value to be %v, got %v", expected, got)
+	}
+}
+
+func TestGopherBackendShouldSourceString(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	const expected = 42
+
+	var got int
+
+	if err := back.Expose("got", &got, &backend.ExposeOptions{Handle: true}); err != nil {
+		t.Fatalf("could not expose variable: %v", err)
+	}
+
+	if err := back.SourceString(fmt.Sprintf("got = %v", expected)); err != nil {
+		t.Fatalf("could not source string: %v", err)
+	}
+
+	if got != expected {
+		t.Errorf("expected value to be %v, got %v", expected, got)
+	}
+}
+
+func TestGopherBackendShouldSourceFile(t *testing.T) {
+	t.Parallel()
+
+	const expected = 42
+
+	tmpDir := t.TempDir()
+
+	mainFilePath := filepath.Join(tmpDir, "main.lua")
+
+	err := os.WriteFile(mainFilePath, fmt.Appendf(nil, "got = %v", expected), 0o400)
+	if err != nil {
+		t.Fatalf("could not write test file: %v", err)
+	}
+
+	back := gopher.New()
+	defer func() {
+		if err := back.Close(); err != nil {
+			t.Errorf("could not close backend: %v", err)
+		}
+	}()
+
+	var got int
+
+	if err := back.Expose("got", &got, &backend.ExposeOptions{Handle: true}); err != nil {
+		t.Fatalf("could not expose variable: %v", err)
+	}
+
+	if err := back.SourceFile(mainFilePath); err != nil {
+		t.Fatalf("could not source string: %v", err)
+	}
+
+	if got != expected {
+		t.Errorf("expected value to be %v, got %v", expected, got)
 	}
 }
