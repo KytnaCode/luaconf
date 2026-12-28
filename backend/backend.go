@@ -64,25 +64,13 @@ type ValueMetadata struct {
 	StaticMethodExposer MethodExposer
 }
 
-type luaExecutor interface {
-	DoString(str string) error
-}
-
-type exposer interface {
-	Expose(path string, value any, opts *ExposeOptions) error
-}
-
-type sourcer interface {
-	Source(mainFile io.Reader) error
-}
-
 // Backend is a Lua backend.
 //
 // TODO(docs): Improve docs.
 type Backend interface {
-	luaExecutor
-	exposer
-	sourcer
+	DoString(str string) error
+	Expose(path string, value any, opts *ExposeOptions) error
+	Source(mainFile io.Reader) error
 }
 
 // FileExecutor should be implemented for [Backend]s that allow to execute Lua from files. [luaconf.Context] will use
