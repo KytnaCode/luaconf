@@ -16,16 +16,15 @@ func _() {
 	_ = x[ErrKindInvalidExposedType-5]
 	_ = x[ErrKindNotImplemented-6]
 	_ = x[ErrKindInvalidValue-7]
-	_ = x[ErrKindNoRootNode-8]
-	_ = x[ErrKindUnsupportedType-9]
+	_ = x[ErrKindUnsupportedType-8]
 }
 
-const _ErrorKind_name = "ErrKindExpectedPointerErrKindExpectedFunctionErrKindBackendErrorErrKindInvalidTagErrKindInvalidStateErrKindInvalidExposedTypeErrKindNotImplementedErrKindInvalidValueErrKindNoRootNodeErrKindUnsupportedType"
+const _ErrorKind_name = "ErrKindExpectedPointerErrKindExpectedFunctionErrKindBackendErrorErrKindInvalidTagErrKindInvalidStateErrKindInvalidExposedTypeErrKindNotImplementedErrKindInvalidValueErrKindUnsupportedType"
 
-var _ErrorKind_index = [...]uint8{0, 22, 45, 64, 81, 100, 125, 146, 165, 182, 204}
+var _ErrorKind_index = [...]uint8{0, 22, 45, 64, 81, 100, 125, 146, 165, 187}
 
 func (i ErrorKind) String() string {
-	if i < 0 || i > 9 {
+	if i < 0 || i > 8 {
 		return "ErrorKind(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
 	idx := int64(i) - 0

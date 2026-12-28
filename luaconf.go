@@ -11,6 +11,22 @@ import (
 	"github.com/kytnacode/luaconf/internal/caseconv"
 )
 
+// BindModule when used as expose path, indicates to bind variable to configuration return value:
+//
+//		c := luaconf.New(gopher.New())
+//	 defer c.Close()
+//
+//	 var got int
+//
+//	 c.ExposeVal(luaconf.BindModule, &got)
+//
+//	 if err := c.Source(strings.NewReader("return 42")); err != nil {
+//	 	// Error handling...
+//		}
+//
+//	 // `got` is now `42`.
+const BindModule = ""
+
 // Backend is used to execute Lua code and expose data from Go.
 type Backend = backend.Backend
 
@@ -266,12 +282,6 @@ func (ctx *Context) DoReader(reader io.Reader) {
 //	  c.ExposeObj("my.cool.path", &myStruct, luaconf.MethodsAll(luaconf.SnakeCase))
 //	}
 func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, obj, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	reflectVal := reflect.ValueOf(obj)
 	if reflectVal.Kind() != reflect.Pointer {
 		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, obj, ErrKindExpectedPointer, nil))
@@ -321,12 +331,6 @@ func (ctx *Context) ExposeObj(path string, obj any, methodExposer MethodExposer)
 //
 // For more detailed examples see `classes` example.
 func (ctx *Context) ExposeClass(path string, class, static any, methodExposer MethodExposer) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, class, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	staticMethods := reflect.ValueOf(static)
 	if !staticMethods.IsValid() {
 		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
@@ -360,12 +364,6 @@ func (ctx *Context) ExposeClassStatic(
 	methodExposer,
 	staticMethodExposer MethodExposer,
 ) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, class, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	staticMethods := reflect.ValueOf(static)
 	if !staticMethods.IsValid() {
 		staticMethods = reflect.Zero(reflect.TypeFor[struct{}]())
@@ -404,12 +402,6 @@ func (ctx *Context) ExposeClassStatic(
 //
 //	// Changes were written back, `got` is now 'hello world'.
 func (ctx *Context) ExposeVal[T Value](path string, val *T) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -439,12 +431,6 @@ func (ctx *Context) ExposeVal[T Value](path string, val *T) {
 //
 // TODO: Remove primitive value constraint.
 func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer MethodExposer) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -463,12 +449,6 @@ func (ctx *Context) ExposeSlice[T Value](path string, val *[]T, methExposer Meth
 //
 // TODO(docs): Add examples.
 func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer MethodExposer) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: true, MethodExposer: methExposer})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -491,12 +471,6 @@ func (ctx *Context) ExposeMap[K, V Value](path string, val *map[K]V, methExposer
 //
 //	// Now π is available from Lua as `consts.pi`.
 func (ctx *Context) ExposeConst(path string, val any) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, val, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	err := ctx.backend.Expose(path, val, &backend.ExposeOptions{Handle: false})
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, backendToExposeErr(path, val, err))
@@ -530,12 +504,6 @@ func (ctx *Context) ExposeConst(path string, val any) {
 //
 //	// Now you can call `greet({ name = "Some Name" })` from Lua.
 func (ctx *Context) ExposeFunc(path string, fn any) {
-	if path == "" {
-		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, fn, ErrKindNoRootNode, nil))
-
-		return
-	}
-
 	reflectVal := reflect.ValueOf(fn)
 	if reflectVal.Kind() != reflect.Func {
 		ctx.errors.Errors = append(ctx.errors.Errors, newExposeErr(path, fn, ErrKindExpectedFunction, nil))
