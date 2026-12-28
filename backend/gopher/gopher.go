@@ -148,6 +148,88 @@ func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) erro
 
 // Source sources a Lua file from an [io.Reader].
 func (b *Backend) Source(mainFile io.Reader) error {
+	err := b.expose()
+	if err != nil {
+		return err
+	}
+
+	err = b.executeScheduledCode()
+	if err != nil {
+		return err
+	}
+
+	fileContent, err := io.ReadAll(mainFile)
+	if err != nil {
+		return fmt.Errorf("could not read main lua file: %w", err)
+	}
+
+	// Source file.
+	err = b.state.DoString(string(fileContent))
+	if err != nil {
+		return fmt.Errorf("could not source Lua config: %w", err)
+	}
+
+	err = b.writeChangesBack()
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// SourceFile sources a Lua file from a path. Implements [backend.FileSourcer].
+func (b *Backend) SourceFile(mainFilePath string) error {
+	err := b.expose()
+	if err != nil {
+		return err
+	}
+
+	err = b.executeScheduledCode()
+	if err != nil {
+		return err
+	}
+
+	// Source file.
+	err = b.state.DoFile(mainFilePath)
+	if err != nil {
+		return fmt.Errorf("could not source Lua config: %w", err)
+	}
+
+	err = b.writeChangesBack()
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// SourceString sources configuration from a Lua code string. Implements [backend.StringSourcer].
+func (b *Backend) SourceString(mainFileContent string) error {
+	err := b.expose()
+	if err != nil {
+		return err
+	}
+
+	err = b.executeScheduledCode()
+	if err != nil {
+		return err
+	}
+
+	// Source file.
+	err = b.state.DoString(mainFileContent)
+	if err != nil {
+		return fmt.Errorf("could not source Lua config: %w", err)
+	}
+
+	err = b.writeChangesBack()
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (b *Backend) expose() error {
 	// Notes:
 	// * ExposeTree contains all exposed Go objects
 	// * The ExposeTree itself is not really an exposed object, its children are called root nodes even if are not
@@ -172,6 +254,12 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		return fmt.Errorf("errors while exposing Go code: %w", errs)
 	}
 
+	return nil
+}
+
+func (b *Backend) executeScheduledCode() error {
+	var errs error
+
 	for _, task := range b.scheduler.Tasks {
 		switch t := task.(type) {
 		case custom.LuaTaskString:
@@ -190,14 +278,11 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		return fmt.Errorf("errors executed scheduled lua code: %w", errs)
 	}
 
-	fileContent, err := io.ReadAll(mainFile)
-	if err != nil {
-		return fmt.Errorf("could not read main lua file: %w", err)
-	}
+	return nil
+}
 
-	// Source file.
-	err = b.state.DoString(string(fileContent))
-	errs = errors.Join(errs, err)
+func (b *Backend) writeChangesBack() error {
+	var errs error
 
 	if returnHandle, ok := b.handles[""]; ok {
 		luaGot := b.state.Get(1)
@@ -220,7 +305,7 @@ func (b *Backend) Source(mainFile io.Reader) error {
 		rootVal := b.state.GetGlobal(path[0])
 
 		if len(path) == 1 { // Handle is for a root node.
-			err = b.setHandle(reflectHandle, rootVal, handle.meta)
+			err := b.setHandle(reflectHandle, rootVal, handle.meta)
 			errs = errors.Join(errs, err)
 
 			continue

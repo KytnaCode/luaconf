@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"reflect"
+	"strings"
 
 	"github.com/kytnacode/luaconf/backend"
 	"github.com/kytnacode/luaconf/internal/caseconv"
@@ -555,6 +556,61 @@ func (ctx *Context) ExposeFunc(path string, fn any) {
 //	// Set by DoString first --|   |-- And then multiplied from mainFile.
 func (ctx *Context) Source(mainFile io.Reader) error {
 	err := ctx.backend.Source(mainFile)
+	if err != nil {
+		ctx.errors.Errors = append(ctx.errors.Errors, err)
+	}
+
+	if len(ctx.errors.Errors) != 0 {
+		return &ctx.errors
+	}
+
+	return nil
+}
+
+// SourceFile behaves the same as [Context.Source] but accepts a file path as argument.
+//
+// It's up to caller to sanitize given file path.
+//
+// If underlying backend implements [backend.FileSourcer] this method will use it.
+func (ctx *Context) SourceFile(mainFilePath string) error {
+	var err error
+
+	if fileSourcer, ok := ctx.backend.(backend.FileSourcer); ok {
+		err = fileSourcer.SourceFile(mainFilePath)
+	} else {
+		f, fileErr := os.Open(mainFilePath) //nolint:gosec // sanitization is up to caller.
+		if fileErr != nil {
+			ctx.errors.Errors = append(ctx.errors.Errors, fmt.Errorf("could not read config file: %w", err))
+		} else {
+			defer f.Close() //nolint:errcheck
+
+			err = ctx.backend.Source(f)
+		}
+	}
+
+	if err != nil {
+		ctx.errors.Errors = append(ctx.errors.Errors, err)
+	}
+
+	if len(ctx.errors.Errors) != 0 {
+		return &ctx.errors
+	}
+
+	return nil
+}
+
+// SourceString behaves the same as [Context.SourceString] but accepts a code string as argument.
+//
+// If underlying backend implements [backend.StringSourcer] this method will use it.
+func (ctx *Context) SourceString(mainFileContent string) error {
+	var err error
+
+	if stringSourcer, ok := ctx.backend.(backend.StringSourcer); ok {
+		err = stringSourcer.SourceString(mainFileContent)
+	} else {
+		err = ctx.backend.Source(strings.NewReader(mainFileContent))
+	}
+
 	if err != nil {
 		ctx.errors.Errors = append(ctx.errors.Errors, err)
 	}
