@@ -1623,3 +1623,28 @@ func TestGopherBackendShouldSetShouldExposeVariadicFunctionsAsHandles(t *testing
 		t.Fatalf("expected result to be '%v', got '%v'", expectedGreetResult, gotGreetResult)
 	}
 }
+
+func TestGopherBackendShouldExposeReturn(t *testing.T) {
+	t.Parallel()
+
+	back := gopher.New()
+
+	expected := 42
+
+	var got int
+
+	err := back.Expose("", &got, &backend.ExposeOptions{Handle: true})
+	if err != nil {
+		t.Fatalf("could not expose return value: %v", err)
+	}
+
+	mainFile := strings.NewReader(fmt.Sprintf("return %v", expected))
+
+	if err := back.Source(mainFile); err != nil {
+		t.Fatalf("could not source Lua: %v", err)
+	}
+
+	if got != expected {
+		t.Fatalf("expected value to be %v, got %v", expected, got)
+	}
+}

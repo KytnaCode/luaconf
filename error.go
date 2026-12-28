@@ -39,9 +39,6 @@ const (
 	// ErrKindInvalidValue is returned if trying to assign a not valid value to a table or value node.
 	ErrKindInvalidValue
 
-	// ErrKindNoRootNode is returned if trying to assign a value to the root path (the empty path).
-	ErrKindNoRootNode
-
 	// ErrKindUnsupportedType indicates a Go or Lua type is not supported to be exposed by the current backend.
 	ErrKindUnsupportedType
 )

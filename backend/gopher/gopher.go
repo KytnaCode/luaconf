@@ -139,6 +139,10 @@ func (b *Backend) Expose(path string, val any, opts *backend.ExposeOptions) erro
 		return err
 	}
 
+	if path == "" {
+		return nil
+	}
+
 	return b.exposeTree.SetPath(p, reflectVal, opts)
 }
 
@@ -194,6 +198,14 @@ func (b *Backend) Source(mainFile io.Reader) error {
 	// Source file.
 	err = b.state.DoString(string(fileContent))
 	errs = errors.Join(errs, err)
+
+	if returnHandle, ok := b.handles[""]; ok {
+		luaGot := b.state.Get(1)
+
+		handleVal := reflect.ValueOf(returnHandle.handle)
+
+		errs = errors.Join(errs, b.setHandle(handleVal, luaGot, returnHandle.meta))
+	}
 
 	// Retrieve configuration values from Lua and write it to handles.
 	for rawPath, handle := range b.handles {

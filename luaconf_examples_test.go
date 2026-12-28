@@ -60,8 +60,6 @@ func ExampleContext_error_handling() {
 
 	c.ExposeObj("invalidtag", new(WithInvalidTag), nil) // See `WithInvalidTag` definition above.
 
-	c.ExposeVal("", new("cannot expose values at root path")) // Expose to root path don't make sense.
-
 	// Source configuration
 	mainFile := strings.NewReader("") // No-op
 
@@ -88,5 +86,4 @@ func ExampleContext_error_handling() {
 
 	// output:
 	// ERROR: path=parent.child   kind=ErrKindBackendError  : children not supported
-	// ERROR: path=               kind=ErrKindNoRootNode    : <nil>
 }
